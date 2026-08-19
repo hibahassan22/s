@@ -6,6 +6,9 @@ import {
   resolveCurrentSaleIdForScope,
 } from "./accountScopeService.js";
 import { shouldBypassAccountSaleScope } from "./roleService.js";
+import { fetchSalesList, buildSalesNameByKey } from "./salesService.js";
+import { fetchPlatformAccounts } from "./platformAccountsService.js";
+import { buildPlatformAccountNameById } from "../lib/activityLogActor.js";
 
 const API_BASE = "/api";
 
@@ -120,6 +123,194 @@ function normalizeCustomerList(json) {
   return [];
 }
 
+function personNameFromRecord(rec) {
+  if (!rec || typeof rec !== "object") return "";
+  const combined = [rec.first_name, rec.last_name].filter(Boolean).join(" ").trim();
+  return String(
+    rec.name ?? rec.full_name ?? rec.fullName ?? rec.sale_name ?? combined ?? "",
+  ).trim();
+}
+
+function asArray(value) {
+  if (Array.isArray(value)) return value;
+  if (typeof value === "string") {
+    const s = value.trim();
+    if (!s) return [];
+    if (s.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(s);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+    return [s];
+  }
+  return [];
+}
+
+function unwrapRel(value) {
+  if (value && typeof value === "object" && !Array.isArray(value) && Array.isArray(value.data)) {
+    return value.data;
+  }
+  return value;
+}
+
+function collectTripSales(t) {
+  if (!t || typeof t !== "object") return { salesIds: [], salesName: "" };
+  const ids = [];
+  const names = [];
+  const push = (v) => {
+    if (v == null || v === "") return;
+    if (Array.isArray(v)) {
+      v.forEach(push);
+      return;
+    }
+    if (typeof v === "object") {
+      const id = String(
+        v.id ?? v.sales_id ?? v.sale_id ?? v.uid ?? v.user_id ?? v.firebase_uid ?? "",
+      ).trim();
+      const name = personNameFromRecord(v);
+      if (id) ids.push(id);
+      if (name) names.push(name);
+      return;
+    }
+    const s = String(v).trim();
+    if (s) ids.push(s);
+  };
+
+  asArray(unwrapRel(t.sales_ids)).forEach(push);
+  asArray(unwrapRel(t.sales)).forEach(push);
+  asArray(unwrapRel(t.sale)).forEach(push);
+  asArray(unwrapRel(t.sales_users)).forEach(push);
+  asArray(unwrapRel(t.salesmen)).forEach(push);
+  asArray(unwrapRel(t.trip_sales)).forEach(push);
+  asArray(unwrapRel(t.tripSales)).forEach(push);
+
+  push(t.sales_id);
+  push(t.sale_id);
+  push(t.salesman_id);
+  push(t.created_by_id);
+  push(t.assigned_to);
+  push(t.assigned_to_id);
+  push(t.employee_id);
+  if (t.created_by && typeof t.created_by === "object") push(t.created_by);
+  else push(t.created_by);
+  if (t.sale && !Array.isArray(t.sale)) push(t.sale);
+  if (t.salesman && !Array.isArray(t.salesman)) push(t.salesman);
+  if (t.employee && typeof t.employee === "object") push(t.employee);
+  if (t.tracking && typeof t.tracking === "object") {
+    push(t.tracking.sales_id);
+    push(t.tracking.sale_id);
+    push(t.tracking.created_by_id);
+  }
+
+  const fallbackName = String(
+    t.sales_name
+    ?? t.sale_name
+    ?? t.salesman_name
+    ?? t.created_by_name
+    ?? t.assigned_to_name
+    ?? t.employee_name
+    ?? "",
+  ).trim();
+  if (fallbackName) names.push(fallbackName);
+  return {
+    salesIds: [...new Set(ids.filter(Boolean))],
+    salesName: [...new Set(names.filter(Boolean))].join("، "),
+  };
+}
+
+function namesFromSalesIds(salesIds, salesByKey) {
+  if (!salesByKey || !salesIds?.length) return "";
+  return [...new Set(
+    salesIds
+      .map((id) => salesByKey.get(String(id)))
+      .filter(Boolean),
+  )].join("، ");
+}
+
+async function fetchTripRecordForCustomerHistory(tripId) {
+  const id = String(tripId ?? "").trim();
+  if (!id) return null;
+  const headers = await customerApiHeaders();
+  const enc = encodeURIComponent(id);
+  for (const path of [`trips/${enc}`, `trips-without-driver/${enc}`]) {
+    try {
+      const res = await fetch(`${API_BASE}/${path}`, { headers });
+      if (!res.ok) continue;
+      const json = await res.json().catch(() => ({}));
+      const trip = json?.data ?? json?.trip ?? json;
+      if (trip && typeof trip === "object" && !Array.isArray(trip)) return trip;
+    } catch {
+      /* try next path */
+    }
+  }
+  return null;
+}
+
+function extractTripAccount(t) {
+  const accountId = String(
+    t.account_id ?? t.platform_account_id ?? t.account?.id ?? t.platform_account?.id ?? "",
+  ).trim();
+  const accountName = String(
+    t.account?.name
+    ?? t.account?.account_name
+    ?? t.account_name
+    ?? t.platform_account?.name
+    ?? t.platform_account_name
+    ?? "",
+  ).trim();
+  return { accountId, accountName };
+}
+
+async function resolveTripStaffLabels(trips) {
+  const needSales = trips.some((t) => !t.salesName);
+  const needAccounts = trips.some((t) => !t.accountName && t.accountId);
+  const missingSalesTrips = trips.filter((t) => !t.salesName && t.tripId);
+  if (!needSales && !needAccounts) return trips;
+
+  const [salesList, accounts, loadedTrips] = await Promise.all([
+    needSales ? fetchSalesList({ withAccounts: false }).catch(() => []) : Promise.resolve([]),
+    needAccounts ? fetchPlatformAccounts({ all: true }).catch(() => []) : Promise.resolve([]),
+    missingSalesTrips.length
+      ? Promise.all(
+          missingSalesTrips.map(async (t) => [t.tripId, await fetchTripRecordForCustomerHistory(t.tripId)]),
+        )
+      : Promise.resolve([]),
+  ]);
+
+  const fullById = new Map();
+  for (const [id, full] of loadedTrips) {
+    if (full) fullById.set(String(id), full);
+  }
+
+  const salesByKey = buildSalesNameByKey(salesList);
+  const accountsById = buildPlatformAccountNameById(accounts);
+
+  return trips.map((t) => {
+    const full = t.tripId ? fullById.get(String(t.tripId)) : null;
+    const fromFull = full ? collectTripSales(full) : { salesIds: [], salesName: "" };
+    const fromFullAccount = full ? extractTripAccount(full) : { accountId: "", accountName: "" };
+    const salesIds = [...new Set([...(t.salesIds ?? []), ...fromFull.salesIds])];
+    let salesName = t.salesName || fromFull.salesName || "";
+    if (!salesName) salesName = namesFromSalesIds(salesIds, salesByKey);
+
+    let accountName = t.accountName || fromFullAccount.accountName || "";
+    const accountId = t.accountId || fromFullAccount.accountId || "";
+    if (!accountName && accountId) {
+      accountName = accountsById.get(String(accountId)) || "";
+    }
+    return {
+      ...t,
+      salesIds,
+      salesName: salesName || "",
+      accountId,
+      accountName: accountName || "",
+    };
+  });
+}
+
 /** GET /api/customers-details/{id} */
 export async function fetchCustomerDetails(customerId) {
   const id = String(customerId ?? "").trim();
@@ -145,22 +336,31 @@ export async function fetchCustomerDetails(customerId) {
     cancelled: Number(raw.cancelled_trips || 0),
     paused: Number(raw.pending_trips || 0),
   };
-  customer.tripHistory = Array.isArray(raw.trips)
+  const mappedTrips = Array.isArray(raw.trips)
     ? raw.trips.map((t) => {
         const statusBadge = tripStatusDisplayBadge(t.trip_status ?? t.status);
+        const { salesIds, salesName } = collectTripSales(t);
+        const { accountId, accountName } = extractTripAccount(t);
+        const tripId = t.id ?? t.trip_id;
         return {
-        id: `#${t.id}`,
-        from: t.from ?? t.start_location ?? t.pickup ?? "—",
-        to: t.to ?? t.end_location ?? t.dropoff ?? "—",
-        date: t.trip_date || t.start_date || "",
-        status: statusBadge.label,
-        statusColor: statusBadge.color,
-        totalPrice: t.total_price,
-        amountPaid: t.amount_paid,
-        tripType: t.trip_type,
-      };
+          id: tripId != null && tripId !== "" ? `#${String(tripId).replace(/^#/, "")}` : "—",
+          tripId: tripId != null && tripId !== "" ? String(tripId).replace(/^#/, "") : "",
+          from: t.from ?? t.start_location ?? t.pickup ?? "—",
+          to: t.to ?? t.end_location ?? t.dropoff ?? "—",
+          date: t.trip_date || t.start_date || "",
+          status: statusBadge.label,
+          statusColor: statusBadge.color,
+          totalPrice: t.total_price,
+          amountPaid: t.amount_paid,
+          tripType: t.trip_type,
+          salesIds: [...new Set(salesIds)],
+          salesName,
+          accountId,
+          accountName,
+        };
       })
     : [];
+  customer.tripHistory = await resolveTripStaffLabels(mappedTrips);
 
   return customer;
 }

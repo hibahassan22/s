@@ -6,18 +6,11 @@ import {
   validatePhoneTenDigitsFiveStart,
   normalizeSaudiPhoneForInputFiveStart,
 } from "../../lib/phoneValidation.js";
-<<<<<<< HEAD
 import { createBroker, updateBroker, generateBrokerCode, commissionTypeToForm } from "../../services/brokerService.js";
 import { fetchAllDrivers } from "../../services/driverSaleChatService.js";
 import { normalizeMediaUrl } from "../../lib/driverMedia.js";
 import NationalitySelect from "../ui/NationalitySelect.jsx";
 import { resolveNationalityLabel, useNationalities } from "../../hooks/useNationalities.js";
-=======
-import { createBroker, updateBroker, generateBrokerCode, commissionTypeToForm, commissionTypeToApi } from "../../services/brokerService.js";
-import { fetchAllDrivers } from "../../services/driverSaleChatService.js";
-import { normalizeMediaUrl } from "../../lib/driverMedia.js";
-import { useNationalities } from "../../hooks/useNationalities.js";
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
 const EMPTY_FORM = {
   name: "",
@@ -256,16 +249,12 @@ export default function BrokerFormModal({ isOpen, onClose, brokerData, onSaved, 
   const [step, setStep] = useState("search");
   const [fromDriver, setFromDriver] = useState(false);
   const [photoPreview, setPhotoPreview] = useState("");
-<<<<<<< HEAD
   const { items: nationalityItems } = useNationalities(isOpen);
 
   const resolveNatLabel = useCallback(
     (value) => resolveNationalityLabel(value, nationalityItems) || String(value ?? "").trim(),
     [nationalityItems],
   );
-=======
-  const { names: nationalityOptions, loading: nationalitiesLoading } = useNationalities(isOpen);
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
   const resetAll = useCallback(() => {
     setForm({ ...EMPTY_FORM, broker_code: generateBrokerCode(), commission_type: "cash" });
@@ -285,11 +274,7 @@ export default function BrokerFormModal({ isOpen, onClose, brokerData, onSaved, 
         broker_code: brokerData.broker_code || brokerData.code || "",
         commission: String(brokerData.commission ?? 5),
         commission_type: commissionTypeToForm(brokerData.commission_type || "cash"),
-<<<<<<< HEAD
         nationality: resolveNatLabel(brokerData.nationality),
-=======
-        nationality: brokerData.nationality || "",
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
         identity_number: brokerData.identity_number || brokerData.national_id || "",
         driver_id: brokerData.driver_id ? String(brokerData.driver_id) : "",
         notes: brokerData.notes || "",
@@ -304,7 +289,6 @@ export default function BrokerFormModal({ isOpen, onClose, brokerData, onSaved, 
     } else {
       resetAll();
     }
-<<<<<<< HEAD
   }, [isOpen, brokerData, resetAll, resolveNatLabel]);
 
   useEffect(() => {
@@ -315,9 +299,6 @@ export default function BrokerFormModal({ isOpen, onClose, brokerData, onSaved, 
       return { ...p, nationality: next };
     });
   }, [nationalityItems, resolveNatLabel]);
-=======
-  }, [isOpen, brokerData, resetAll]);
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
   useEffect(() => {
     if (!isOpen || isEditing) return;
@@ -348,10 +329,7 @@ export default function BrokerFormModal({ isOpen, onClose, brokerData, onSaved, 
     setForm((p) => ({
       ...p,
       ...mapped,
-<<<<<<< HEAD
       nationality: resolveNatLabel(mapped.nationality),
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
       photo: null,
       broker_code: p.broker_code || generateBrokerCode(),
       commission: p.commission || "5",
@@ -404,32 +382,6 @@ export default function BrokerFormModal({ isOpen, onClose, brokerData, onSaved, 
       onToast?.("error", "أدخل قيمة العمولة");
       return;
     }
-<<<<<<< HEAD
-=======
-    if (!form.bank_name.trim()) {
-      onToast?.("error", "أدخل اسم البنك");
-      return;
-    }
-    if (!form.account_owner.trim()) {
-      onToast?.("error", "أدخل اسم صاحب الحساب رباعي");
-      return;
-    }
-    if (!fromDriver) {
-      const ownerParts = form.account_owner.trim().split(/\s+/).filter(Boolean);
-      if (ownerParts.length < 4) {
-        onToast?.("error", "اسم صاحب الحساب يجب أن يكون رباعي (4 أسماء)");
-        return;
-      }
-    }
-    if (!form.account_number.trim()) {
-      onToast?.("error", "أدخل رقم الحساب");
-      return;
-    }
-    if (!isEditing && !(form.photo instanceof File) && !fromDriver) {
-      onToast?.("error", "أضف صورة الهوية");
-      return;
-    }
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
     setSaving(true);
     try {
@@ -440,14 +392,9 @@ export default function BrokerFormModal({ isOpen, onClose, brokerData, onSaved, 
         phone: form.phone,
         national_id: form.identity_number.trim(),
         identity_number: form.identity_number.trim(),
-<<<<<<< HEAD
         nationality: form.nationality.trim(),
         commission: Number(form.commission) || 0,
         commission_type: form.commission_type,
-=======
-        commission: Number(form.commission) || 0,
-        commission_type: commissionTypeToApi(form.commission_type),
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
         bank_name: form.bank_name.trim(),
         account_number: form.account_number.trim(),
         account_holder_name: form.account_owner.trim(),
@@ -571,31 +518,12 @@ export default function BrokerFormModal({ isOpen, onClose, brokerData, onSaved, 
               />
             </ModalField>
             <ModalField label="الجنسية">
-<<<<<<< HEAD
               <NationalitySelect
                 value={form.nationality}
                 onChange={(nationality) => setForm((p) => ({ ...p, nationality }))}
                 disabled={saving}
                 enabled={isOpen}
               />
-=======
-              <select
-                value={form.nationality}
-                onChange={u("nationality")}
-                className={`${modalInputClass} appearance-none`}
-                disabled={saving || nationalitiesLoading}
-              >
-                <option value="" disabled hidden>
-                  {nationalitiesLoading ? "جاري تحميل الجنسيات..." : "اختر الجنسية"}
-                </option>
-                {form.nationality && !nationalityOptions.includes(form.nationality) && (
-                  <option value={form.nationality}>{form.nationality}</option>
-                )}
-                {nationalityOptions.map((n) => (
-                  <option key={n} value={n}>{n}</option>
-                ))}
-              </select>
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
             </ModalField>
           </div>
 
@@ -610,77 +538,44 @@ export default function BrokerFormModal({ isOpen, onClose, brokerData, onSaved, 
           <div className="rounded-xl border border-gray-100 bg-gray-50/50 p-4 space-y-3">
             <p className="text-sm font-bold text-[#c9a84c] text-right">
               البيانات البنكية
-<<<<<<< HEAD
               <span className="text-[11px] font-normal text-gray-400 mr-2">(اختياري)</span>
               {fromDriver && <span className="text-[11px] font-normal text-gray-400 mr-2">— من بيانات السائق</span>}
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <ModalField label="اسم البنك">
-=======
-              {fromDriver && <span className="text-[11px] font-normal text-gray-400 mr-2">— من بيانات السائق</span>}
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <ModalField label="اسم البنك" required>
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
                 <input
                   value={form.bank_name}
                   onChange={u("bank_name")}
                   placeholder="ادخل اسم البنك"
                   className={modalInputClass}
-<<<<<<< HEAD
                   disabled={saving}
                 />
               </ModalField>
               <ModalField label="رقم الحساب">
-=======
-                  required
-                  disabled={saving}
-                />
-              </ModalField>
-              <ModalField label="رقم الحساب" required>
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
                 <input
                   value={form.account_number}
                   onChange={u("account_number")}
                   placeholder="ادخل رقم الحساب"
                   className={modalInputClass}
-<<<<<<< HEAD
-=======
-                  required
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
                   disabled={saving}
                   dir="ltr"
                   inputMode="numeric"
                 />
               </ModalField>
             </div>
-<<<<<<< HEAD
             <ModalField label="اسم صاحب الحساب" hint="مثال: محمد أحمد علي سعيد">
               <input
                 value={form.account_owner}
                 onChange={u("account_owner")}
                 placeholder="اسم صاحب الحساب"
                 className={modalInputClass}
-=======
-            <ModalField label="اسم صاحب الحساب رباعي" required hint="مثال: محمد أحمد علي سعيد">
-              <input
-                value={form.account_owner}
-                onChange={u("account_owner")}
-                placeholder="الاسم الرباعي لصاحب الحساب"
-                className={modalInputClass}
-                required
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
                 disabled={saving}
               />
             </ModalField>
           </div>
 
           {!fromDriver && (
-<<<<<<< HEAD
             <ModalField label="صورة الهوية" hint="اختياري">
-=======
-            <ModalField label="صورة الهوية">
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
                 <label className={`flex w-full cursor-pointer items-center gap-3 rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-500 hover:bg-gray-50 transition-colors ${saving ? "opacity-50 pointer-events-none" : ""}`}>
                   {photoPreview ? (
                     <img src={normalizeMediaUrl(photoPreview)} alt="" className="w-12 h-12 rounded-lg object-cover shrink-0" />

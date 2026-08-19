@@ -182,7 +182,7 @@ export default function LoginPage() {
               </button>
               <h2 className="text-base font-bold text-gray-800 mb-1">اختر الأكونت</h2>
               <p className="text-xs text-gray-500 mb-5">
-                حسابك مرتبط بأكثر من أكونت. اختر الأكونت — يظهر إن كنت عضواً أساسياً أو مؤقتاً في كل أكونت.
+                الـ sale id مرتبط بأكثر من أكونت. اختاري الأكونت اللي هتكمّلي عليه — الأساسي أو المؤقت.
               </p>
 
               {error && (
@@ -203,6 +203,9 @@ export default function LoginPage() {
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0 text-right">
                         <span className="block text-sm font-semibold text-gray-800 truncate">{account.name}</span>
+                        <span className="block text-[11px] text-gray-400 mt-0.5" dir="ltr">
+                          account_id: {account.id}
+                        </span>
                         <span className="block text-[11px] text-gray-400 mt-0.5">
                           {account.isReplacement
                             ? (String(account.badge || "").includes("قريب")

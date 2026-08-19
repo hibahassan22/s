@@ -38,6 +38,16 @@ export function bankingStatusFromBalance(balance) {
   return isWalletBalanceDebtor(balance) ? "غير مؤهل" : "مؤهل";
 }
 
+export function normalizeBankingStatus(status, balanceFallback) {
+  if (status == null || String(status).trim() === "") {
+    return bankingStatusFromBalance(balanceFallback);
+  }
+  const s = String(status).trim();
+  if (apiIndicatesDebtor(s) || s === "غير مؤهل") return "غير مؤهل";
+  if (s === "مؤهل" || /^(eligible|qualified)$/i.test(s)) return "مؤهل";
+  return bankingStatusFromBalance(balanceFallback);
+}
+
 function apiIndicatesDebtor(status) {
   if (status == null || status === "") return false;
   const s = String(status).trim().toLowerCase();

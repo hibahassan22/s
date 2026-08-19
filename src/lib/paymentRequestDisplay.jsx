@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { formatApprovalChangeValue, resolveRequestSubmitter } from "./approvalChangeDisplay.js";
+import ImageProofModal from "../components/trip-details/ImageProofModal.jsx";
 
 export const PAYMENT_RECEIVER_LABELS = {
   company: "حساب الشركة",
@@ -32,7 +34,6 @@ function firstNonEmpty(...vals) {
   return null;
 }
 
-<<<<<<< HEAD
 export function resolvePaymentCreatedById(item) {
   if (!item || typeof item !== "object") return "";
   for (const key of [
@@ -56,8 +57,6 @@ export function resolvePaymentCreatedById(item) {
   return "";
 }
 
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 export function resolvePaymentCreatedBy(item, lookups = null) {
   const salesByKey = lookups?.salesById ?? null;
   const fromActor = resolvePaymentActorName(item, salesByKey, lookups);
@@ -229,11 +228,8 @@ export function resolvePaymentPlatformAccountName(payment, accountsByKey, saleTo
 }
 
 /** سطر تفاصيل عربي: التسمية والقيمة معاً على اليمين */
-<<<<<<< HEAD
 export function PaymentDetailLine({ label, value, highlight = false, isImage = false, onClick }) {
-=======
-export function PaymentDetailLine({ label, value, highlight = false, isImage = false }) {
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
+  const [previewOpen, setPreviewOpen] = useState(false);
   if (value == null || value === "" || value === "—") return null;
 
   const looksLikeImage =
@@ -244,22 +240,29 @@ export function PaymentDetailLine({ label, value, highlight = false, isImage = f
 
   if (looksLikeImage) {
     return (
-      <div className="pt-2 text-right space-y-2">
-        <p className="text-sm text-gray-500">{label} :</p>
-        <a
-          href={value}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-block"
-          title="فتح الصورة"
-        >
-          <img
-            src={value}
-            alt={label}
-            className="max-h-40 max-w-full rounded-lg border border-gray-200 object-contain bg-white"
-          />
-        </a>
-      </div>
+      <>
+        <div className="pt-2 text-right space-y-2">
+          <p className="text-sm text-gray-500">{label} :</p>
+          <button
+            type="button"
+            onClick={() => setPreviewOpen(true)}
+            className="inline-block cursor-pointer"
+            title="عرض الصورة"
+          >
+            <img
+              src={value}
+              alt={label}
+              className="max-h-40 max-w-full rounded-lg border border-gray-200 object-contain bg-white"
+            />
+          </button>
+        </div>
+        <ImageProofModal
+          isOpen={previewOpen}
+          onClose={() => setPreviewOpen(false)}
+          imageUrl={value}
+          title={label}
+        />
+      </>
     );
   }
 
@@ -270,7 +273,6 @@ export function PaymentDetailLine({ label, value, highlight = false, isImage = f
       }`}
     >
       <span className="text-gray-500 font-normal">{label} : </span>
-<<<<<<< HEAD
       {onClick ? (
         <button
           type="button"
@@ -287,14 +289,6 @@ export function PaymentDetailLine({ label, value, highlight = false, isImage = f
           {value}
         </span>
       )}
-=======
-      <span
-        className={`${highlight ? "text-emerald-700" : ""} tabular-nums`}
-        dir={/ر\.س|\d{4}-\d{2}/.test(String(value)) ? "ltr" : undefined}
-      >
-        {value}
-      </span>
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
     </p>
   );
 }
@@ -336,7 +330,6 @@ export function buildPaymentDetailRows(item, lookups = null) {
     rows.push({ label, value: String(value) });
   };
 
-<<<<<<< HEAD
   const driverResolved = resolvePaymentDriver(item, lookups);
   if (driverResolved?.driverName && driverResolved.driverName !== "—") {
     push("السائق", driverResolved.driverName);
@@ -373,8 +366,6 @@ export function buildPaymentDetailRows(item, lookups = null) {
     push("تاريخ بداية الرحلة", startDate);
   }
 
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   const paymentKind = paymentTypeDetailLabel(receiver, paymentType);
   const paidAmount = Number(item.paid_amount ?? item.amount_paid ?? 0);
   const paidOk = Number.isFinite(paidAmount) ? paidAmount : 0;
@@ -433,7 +424,6 @@ export function buildPaymentDetailRows(item, lookups = null) {
     push("تاريخ الدفع", item.payment_date);
   }
 
-<<<<<<< HEAD
   const tripTotal = item.total_price ?? item.trip?.total_price;
   if (tripTotal != null && tripTotal !== "") {
     push("سعر الرحلة", `${fmtMoney(tripTotal)} ر.س`);
@@ -443,8 +433,6 @@ export function buildPaymentDetailRows(item, lookups = null) {
     push("عمولتنا", `${fmtMoney(commission)} ر.س`);
   }
 
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   if (item.next_payment_date) {
     push("تاريخ الدفعة القادمة", item.next_payment_date);
   }

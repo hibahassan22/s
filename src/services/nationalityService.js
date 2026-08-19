@@ -90,7 +90,6 @@ export function applyNationalityOrder(list = []) {
 }
 
 /** GET /api/nationalities */
-<<<<<<< HEAD
 let nationalitiesCache = null;
 let nationalitiesCacheAt = 0;
 const NATIONALITIES_CACHE_MS = 60_000;
@@ -110,9 +109,6 @@ export async function fetchNationalities(signal) {
     return nationalitiesCache;
   }
 
-=======
-export async function fetchNationalities(signal) {
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   const res = await fetch(`${API_BASE}/nationalities`, {
     headers: { Accept: "application/json" },
     signal,
@@ -120,14 +116,10 @@ export async function fetchNationalities(signal) {
   if (!res.ok) throw new Error(`فشل تحميل الجنسيات (${res.status})`);
   const json = await res.json();
   const list = asList(json).map(normalizeNationality).filter(Boolean);
-<<<<<<< HEAD
   const ordered = applyNationalityOrder(list);
   nationalitiesCache = ordered;
   nationalitiesCacheAt = Date.now();
   return ordered;
-=======
-  return applyNationalityOrder(list);
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 }
 
 /** أسماء فقط للقوائم المنسدلة */
@@ -138,13 +130,9 @@ export async function fetchNationalityNames(signal) {
 
 /** يحفظ ترتيب السحب محلياً (الـ API لا يدعم /nationalities/reorder) */
 export async function reorderNationalities(orderedIds) {
-<<<<<<< HEAD
   const saved = saveNationalityOrderIds(orderedIds);
   invalidateNationalitiesCache();
   return saved;
-=======
-  return saveNationalityOrderIds(orderedIds);
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 }
 
 /** POST /api/nationalities */
@@ -168,10 +156,7 @@ export async function createNationality(name) {
       saveNationalityOrderIds([...order, created.id]);
     }
   }
-<<<<<<< HEAD
   invalidateNationalitiesCache();
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   return created;
 }
 
@@ -189,10 +174,7 @@ export async function updateNationality(id, name) {
   if (!res.ok) {
     throw new Error(json?.message || json?.error || `فشل تعديل الجنسية (${res.status})`);
   }
-<<<<<<< HEAD
   invalidateNationalitiesCache();
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   return normalizeNationality(json?.nationality ?? json?.data ?? json);
 }
 
@@ -210,9 +192,6 @@ export async function deleteNationality(id) {
   if (order.length) {
     saveNationalityOrderIds(order.filter((x) => x !== String(id)));
   }
-<<<<<<< HEAD
   invalidateNationalitiesCache();
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   return true;
 }

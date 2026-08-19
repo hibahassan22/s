@@ -31,6 +31,8 @@ import { API_PERM } from '../lib/apiPermissionIds.js';
 import { exportToExcel, tripToExportRow } from '../lib/exportExcel.js';
 import { extractTripMapPoints, formatMapCoords, mapsUrlForPoint } from '../lib/tripMapLocation.js';
 
+import DateRangeFilter, { filterByDateRange } from "./ui/DateRangeFilter";
+import { getTripStartDate } from "../lib/tripChartUtils.js";
 import { assignedTripStatusListBadge, getTripListStatusFilterLabel, isCancelledTrip } from "../lib/tripWithoutStatus.js";
 import { TRIP_STATUS_OPTIONS } from "../services/tripService.js";
 
@@ -115,6 +117,7 @@ const TripsLog = () => {
     const [tripsError, setTripsError] = useState(null);
     const [activeList, setActiveList] = useState(null);
     const [statusFilter, setStatusFilter] = useState("");
+    const [filterDateRange, setFilterDateRange] = useState("");
     const [driverStatusMap, setDriverStatusMap] = useState({});
     const { searchQuery } = useGlobalSearch();
     const { can, canId } = usePermissions();
@@ -129,6 +132,7 @@ const TripsLog = () => {
     const canAdsEdit = canId(API_PERM.TRIP_EDIT_OFFERED) || can(PERMISSIONS.TRIPS_LIST_OFFERED_EDIT);
     const canAdsPublish = can(PERMISSIONS.TRIPS_ADS_PUBLISH);
     const canAdsDelete = canId(API_PERM.TRIP_DELETE_OFFERED) || can(PERMISSIONS.TRIPS_LIST_OFFERED_DELETE);
+    const canDriverDelete = can(PERMISSIONS.TRIPS_DELETE) || canAdsDelete;
     const canOfferedAssign = canId(API_PERM.TRIP_ASSIGN) || can(PERMISSIONS.TRIPS_LIST_OFFERED_ASSIGN);
     const canOfferedChat = canId(API_PERM.TRIP_CHAT) || can(PERMISSIONS.TRIPS_LIST_OFFERED_CHAT);
     const canOfferedEdit = canAdsEdit;
@@ -176,19 +180,26 @@ const TripsLog = () => {
         [offeredTrips, searchQuery]
     );
 
+    const tripDateValue = (trip) => {
+        const d = getTripStartDate(trip);
+        return d ? d.toISOString() : (trip?.start_date ?? trip?.trip_date ?? trip?.created_at ?? null);
+    };
+
     const filteredTrips = useMemo(() => {
-        if (!statusFilter) return searchFilteredTrips;
-        return searchFilteredTrips.filter(
+        let list = filterByDateRange(searchFilteredTrips, filterDateRange, tripDateValue);
+        if (!statusFilter) return list;
+        return list.filter(
             (trip) => getTripListStatusFilterLabel(trip.trip_status) === statusFilter,
         );
-    }, [searchFilteredTrips, statusFilter]);
+    }, [searchFilteredTrips, statusFilter, filterDateRange]);
 
     const filteredOfferedTrips = useMemo(() => {
-        if (!statusFilter) return searchFilteredOfferedTrips;
-        return searchFilteredOfferedTrips.filter(
+        let list = filterByDateRange(searchFilteredOfferedTrips, filterDateRange, tripDateValue);
+        if (!statusFilter) return list;
+        return list.filter(
             (trip) => getTripListStatusFilterLabel(trip.trip_status ?? trip.status) === statusFilter,
         );
-    }, [searchFilteredOfferedTrips, statusFilter]);
+    }, [searchFilteredOfferedTrips, statusFilter, filterDateRange]);
 
     const totalTripsCount = useMemo(() => {
         let count = 0;
@@ -290,22 +301,23 @@ const TripsLog = () => {
         return !hasAssignedDriver(trip);
     };
 
-    const deleteOfferedTrip = async () => {
+    const deleteListedTrip = async () => {
         const tripId = deleteModal.trip?.id;
         if (!tripId) return;
         setIsDeletingTrip(true);
         try {
             await deleteTripWithoutDriver(tripId);
             setOfferedTrips((prev) => prev.filter((t) => String(t.id) !== String(tripId)));
+            setTrips((prev) => prev.filter((t) => String(t.id) !== String(tripId)));
             setDriverStatusMap((prev) => {
                 const next = { ...prev };
                 delete next[String(tripId)];
                 return next;
             });
             setDeleteModal({ open: false, trip: null });
-            toast.success("تم حذف الرحلة المعروضة بنجاح");
+            toast.success("تم حذف الرحلة بنجاح");
         } catch (err) {
-            toast.error(err.message || "فشل حذف الرحلة المعروضة");
+            toast.error(err.message || "فشل حذف الرحلة");
         } finally {
             setIsDeletingTrip(false);
         }
@@ -321,7 +333,10 @@ const TripsLog = () => {
         const assignedSt =
             variant === "driver" ? assignedTripStatusListBadge(trip.trip_status) : null;
         const tripType = trip.trip_type ?? "—";
-        const driverName = trip.driver ? `${trip.driver.name} ${trip.driver.last_name ?? ""}`.trim() : "—";
+        const driverName = trip.driver
+            ? `${trip.driver.name} ${trip.driver.last_name ?? ""}`.trim() || "—"
+            : "—";
+        const driverPhone = trip.driver?.phone ? String(trip.driver.phone).trim() : "";
         const totalPrice = trip.total_price ? `${Number(trip.total_price).toLocaleString("ar-SA")} ر.س` : "—";
         const commissionVal = trip.our_commission ?? trip.commission_amount;
         const commission = commissionVal ? `${Number(commissionVal).toLocaleString("ar-SA")} ر.س` : "—";
@@ -411,6 +426,9 @@ const TripsLog = () => {
                             </div>
                             <div className="pr-5 text-gray-500">
                                 السائق: <span className="font-medium text-gray-800">{driverName}</span>
+                                {driverPhone ? (
+                                    <span className="text-gray-400 mr-1" dir="ltr"> · {driverPhone}</span>
+                                ) : null}
                             </div>
                         </div>
 
@@ -466,6 +484,15 @@ const TripsLog = () => {
                                 className="flex items-center justify-center gap-1 bg-white border border-gray-300 text-gray-700 text-xs py-1.5 px-3 rounded hover:bg-gray-50 transition-colors"
                             >
                                 <Edit2 className="w-3.5 h-3.5 text-gray-400" /> تعديل
+                            </button>
+                    )}
+                    {variant === "driver" && canDriverDelete && (
+                            <button
+                                type="button"
+                                onClick={() => setDeleteModal({ open: true, trip })}
+                                className="flex items-center justify-center gap-1 bg-white border border-red-200 text-red-400 text-xs py-1.5 px-3 rounded hover:bg-red-50 transition-colors"
+                            >
+                                حذف
                             </button>
                     )}
 
@@ -667,10 +694,18 @@ const TripsLog = () => {
                                 </div>
                             </div>
                         </div>
-                        {statusFilter && (
+                        <DateRangeFilter
+                            value={filterDateRange}
+                            onChange={setFilterDateRange}
+                            className="min-w-[160px] max-w-xs flex-1 sm:flex-none"
+                        />
+                        {(statusFilter || filterDateRange) && (
                             <button
                                 type="button"
-                                onClick={() => setStatusFilter("")}
+                                onClick={() => {
+                                    setStatusFilter("");
+                                    setFilterDateRange("");
+                                }}
                                 className="text-xs text-gray-500 hover:text-red-600 font-semibold pb-2"
                             >
                                 إزالة التصفية
@@ -694,8 +729,8 @@ const TripsLog = () => {
                                     <p className="text-center text-gray-400 text-sm py-10 bg-white rounded-xl border border-gray-100">
                                         {trips.length === 0
                                             ? "لا توجد رحلات مسندة لسائق"
-                                            : statusFilter
-                                                ? "لا توجد رحلات بهذه الحالة"
+                                            : (statusFilter || filterDateRange)
+                                                ? "لا توجد رحلات بهذه التصفية"
                                                 : "لا توجد نتائج تطابق البحث"}
                                     </p>
                                 ) : (
@@ -708,8 +743,8 @@ const TripsLog = () => {
                                     <p className="text-center text-gray-400 text-sm py-10 bg-white rounded-xl border border-gray-100">
                                         {offeredTrips.length === 0
                                             ? "لا توجد رحلات معروضة"
-                                            : statusFilter
-                                                ? "لا توجد رحلات بهذه الحالة"
+                                            : (statusFilter || filterDateRange)
+                                                ? "لا توجد رحلات بهذه التصفية"
                                                 : "لا توجد نتائج تطابق البحث"}
                                     </p>
                                 ) : (
@@ -791,8 +826,8 @@ const TripsLog = () => {
                     if (isDeletingTrip) return;
                     setDeleteModal({ open: false, trip: null });
                 }}
-                onConfirm={deleteOfferedTrip}
-                title="حذف الرحلة المعروضة"
+                onConfirm={deleteListedTrip}
+                title="حذف الرحلة"
                 message={deleteModal.trip ? `هل تريد حذف الرحلة #${deleteModal.trip.id}؟ لا يمكن التراجع عن هذا الإجراء.` : ""}
                 confirmLabel="حذف"
                 cancelLabel="إلغاء"

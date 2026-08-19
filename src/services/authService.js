@@ -7,7 +7,7 @@ import {
   claimLocalAccountSessions,
   validateLocalAccountSessions,
 } from "../lib/accountLocalSessionLock.js";
-import { resolveAllAccountIdsForSale, memberRowMatchesSale } from "../lib/platformAccountMembership.js";
+import { resolveAllAccountIdsForSale, memberRowMatchesSale, accountIdFromMemberRow } from "../lib/platformAccountMembership.js";
 import { decideAccountLoginMode } from "../lib/accountLoginDecision.js";
 
 const SESSION_KEY = "drivo_session";
@@ -27,14 +27,28 @@ function setSession(sale, accountSession = null) {
   const { password: _pw, ...safe } = sale ?? {};
   const token = safe.token ?? safe.api_token ?? safe.access_token ?? null;
   const prev = getSession();
+  const nextAccountSession = accountSession ?? prev?.accountSession ?? undefined;
+  const loginAccountId =
+    nextAccountSession?.loginAccountId
+    ?? nextAccountSession?.accountIds?.[0]
+    ?? null;
+  const saleWithLoginAccount = {
+    ...safe,
+    ...(loginAccountId != null && loginAccountId !== ""
+      ? { account_id: loginAccountId }
+      : {}),
+  };
   const data = {
-    sale: safe,
+    sale: saleWithLoginAccount,
     token,
     loggedInAt: new Date().toISOString(),
-    accountSession: accountSession ?? prev?.accountSession ?? undefined,
+    accountSession: nextAccountSession,
   };
   if (!data.accountSession) delete data.accountSession;
   localStorage.setItem(SESSION_KEY, JSON.stringify(data));
+  import("../lib/assignmentContext.js")
+    .then((m) => m.clearApiActorContextCache?.())
+    .catch(() => {});
   return data;
 }
 
@@ -52,14 +66,16 @@ export function getCurrentSale() {
   return getSession()?.sale ?? null;
 }
 
-/** account_id للأكونت المختار عند تسجيل الدخول */
+/** account_id للأكونت المختار عند تسجيل الدخول (أساسي أو مؤقت) */
 export function getCurrentAccountId() {
-  const sale = getCurrentSale();
+  const session = getSession();
+  const fromMeta =
+    session?.accountSession?.loginAccountId
+    ?? session?.accountSession?.accountIds?.[0];
+  if (fromMeta != null && fromMeta !== "") return String(fromMeta);
+  const sale = session?.sale ?? getCurrentSale();
   const fromSale = sale?.account_id ?? sale?.platform_account_id;
   if (fromSale != null && fromSale !== "") return String(fromSale);
-  const session = getSession();
-  const fromMeta = session?.accountSession?.accountIds?.[0];
-  if (fromMeta != null && fromMeta !== "") return String(fromMeta);
   return null;
 }
 
@@ -271,7 +287,12 @@ function accountNameFromLoginPayload(payload, sale) {
   ).trim();
 }
 
-/** أكونتات الموظف (أساسي + مؤقت/assign to) من account-sales و account-replacements */
+function rowLinkedToSale(row, sale, saleId) {
+  if (memberRowMatchesSale(row, sale)) return true;
+  if (!saleId) return false;
+  const rowSaleId = String(row?.sale_id ?? row?.sales_id ?? row?.saleId ?? "").trim();
+  return rowSaleId === saleId;
+}
 async function discoverLoginAccountsForSale(sale, token = null) {
   const saleId = String(sale?.id ?? "").trim();
   const email = String(sale?.email ?? "").trim().toLowerCase();
@@ -295,8 +316,8 @@ async function discoverLoginAccountsForSale(sale, token = null) {
   };
 
   for (const row of salesRows) {
-    if (!memberRowMatchesSale(row, sale) && String(row?.sale_id ?? "").trim() !== saleId) continue;
-    noteId(row?.account_id);
+    if (!rowLinkedToSale(row, sale, saleId)) continue;
+    noteId(accountIdFromMemberRow(row) ?? row?.account_id);
   }
   for (const id of extraIds) noteId(id);
   for (const rep of replacements) {
@@ -366,10 +387,8 @@ async function discoverLoginAccountsForSale(sale, token = null) {
   };
 
   for (const row of salesRows) {
-    if (!memberRowMatchesSale(row, sale) && String(row?.sale_id ?? "").trim() !== saleId) {
-      continue;
-    }
-    addAccount(row?.account_id, { isReplacement: false });
+    if (!rowLinkedToSale(row, sale, saleId)) continue;
+    addAccount(accountIdFromMemberRow(row) ?? row?.account_id, { isReplacement: false });
   }
 
   for (const id of extraIds) {
@@ -403,7 +422,8 @@ async function discoverLoginAccountsForSale(sale, token = null) {
       return accountUserId && linkId === accountUserId;
     });
     const accountId =
-      rep?.account_id
+      accountIdFromMemberRow(rep)
+      ?? rep?.account_id
       ?? rep?.account?.id
       ?? memberRow?.account_id
       ?? null;
@@ -419,7 +439,6 @@ async function discoverLoginAccountsForSale(sale, token = null) {
   return [...byAccountId.values()].sort((a, b) => Number(a.id) - Number(b.id));
 }
 
-<<<<<<< HEAD
 function resolveSaleIdForApi(saleOrId) {
   if (saleOrId == null || saleOrId === "") return "";
   if (typeof saleOrId === "object") {
@@ -451,8 +470,6 @@ function isAccountSessionBlockedError(res, data) {
   );
 }
 
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 function throwLoginError(res, data) {
   const code = data?.code ?? data?.error_code;
   const msg = data?.message || data?.error;
@@ -462,15 +479,7 @@ function throwLoginError(res, data) {
       msgText || "خطأ في الخادم أثناء تسجيل الدخول — حاول مرة أخرى أو تواصل مع الدعم",
     );
   }
-<<<<<<< HEAD
   if (isAccountSessionBlockedError(res, data)) {
-=======
-  if (
-    code === "ACCOUNT_SESSION_ACTIVE"
-    || res.status === 409
-    || /logged\s*in|already|جلسة|مسجّل|مسجل/i.test(msgText)
-  ) {
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
     throw new Error(
       msgText
       || "يوجد مستخدم آخر من هذا الأكونت مسجّل دخوله حالياً. يجب أن يسجّل خروجه أولاً.",
@@ -490,7 +499,7 @@ function throwLoginError(res, data) {
   throw new Error(msgText || "البريد الإلكتروني أو كلمة المرور غير صحيحة");
 }
 
-function parseLoginSuccess(data) {
+function parseLoginSuccess(data, chosenAccountId = null) {
   const payload =
     data?.data && typeof data.data === "object" && !Array.isArray(data.data)
       ? data.data
@@ -512,11 +521,15 @@ function parseLoginSuccess(data) {
     ?? null;
 
   const accountIdFromLogin =
-    payload?.account_id
-    ?? data?.account_id
-    ?? data?.platform_account_id
-    ?? sale?.account_id
-    ?? null;
+    chosenAccountId != null && chosenAccountId !== ""
+      ? chosenAccountId
+      : (
+        payload?.account_id
+        ?? data?.account_id
+        ?? data?.platform_account_id
+        ?? sale?.account_id
+        ?? null
+      );
 
   const accountNameFromLogin = accountNameFromLoginPayload(payload, sale);
 
@@ -591,7 +604,6 @@ async function postAccountUsersLogin(body) {
   return { res, data };
 }
 
-<<<<<<< HEAD
 /** يجلب sale_id من رد login أو من /api/sales/login لمسح جلسة عالقة */
 async function resolveSaleIdForLogout(email, password, failedLoginData = null) {
   const fromFailed = extractSaleIdFromLoginPayload(failedLoginData);
@@ -622,8 +634,6 @@ async function postAccountUsersLoginWithStaleRetry(body) {
   return postAccountUsersLogin(body);
 }
 
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 async function finishAccountLoginSession(parsed, accountNameHint = "") {
   const accountName =
     accountNameHint
@@ -650,18 +660,27 @@ export { decideAccountLoginMode } from "../lib/accountLoginDecision.js";
 /**
  * الخطوة الأولى: /api/sales/login لأي حد مش جوا أكونت.
  * لو له أكثر من أكونت → لازم يختار قبل /api/account-users/login.
-<<<<<<< HEAD
  * أدمن / مدير خدمة العملاء / موظف خدمة عملاء (بدون أكونت أو أكونت واحد) → جلسة sales/login مباشرة.
-=======
- * أدمن / مدير خدمة العملاء (أكونت واحد أو بدون) → جلسة sales/login مباشرة.
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
  * @returns {{ mode: 'done', sale, message } | { mode: 'pick', accounts: Array }}
  */
+async function collectLoginAccountChoices({ data, sale = null, token = null, email = "" }) {
+  const apiChoices = extractLoginAccountChoices(data);
+  let discovered = [];
+  let saleForDiscover = sale;
+  if (!saleForDiscover) {
+    const saleId = extractSaleIdFromLoginPayload(data);
+    if (saleId) saleForDiscover = { id: saleId, email };
+  }
+  if (saleForDiscover) {
+    discovered = await discoverLoginAccountsForSale(saleForDiscover, token).catch(() => []);
+  }
+  return mergeLoginAccountChoices(discovered, apiChoices);
+}
+
 export async function prepareAccountLogin(email, password) {
   const normalizedEmail = String(email).trim().toLowerCase();
   const pass = String(password);
   const { res, data } = await postPublicLogin(buildLoginBody(normalizedEmail, pass));
-  const apiChoices = extractLoginAccountChoices(data);
   const apiFailed = !res.ok || data?.status === false;
 
   if (!apiFailed) {
@@ -669,8 +688,12 @@ export async function prepareAccountLogin(email, password) {
     const saleWithRole = await enrichSaleRoleName(parsed.sale, parsed.token);
     const { shouldLoginWithoutAccountId, roleHintFromSale } = await import("./roleService.js");
 
-    const discovered = await discoverLoginAccountsForSale(saleWithRole, parsed.token).catch(() => []);
-    const accounts = mergeLoginAccountChoices(discovered, apiChoices);
+    const accounts = await collectLoginAccountChoices({
+      data,
+      sale: saleWithRole,
+      token: parsed.token,
+      email: normalizedEmail,
+    });
     const decision = decideAccountLoginMode({
       accounts,
       privilegedSkipAccount: shouldLoginWithoutAccountId(roleHintFromSale(saleWithRole)),
@@ -699,13 +722,21 @@ export async function prepareAccountLogin(email, password) {
     return { mode: "done", sale: session.sale, message: parsed.message };
   }
 
-<<<<<<< HEAD
+  const accounts = await collectLoginAccountChoices({
+    data,
+    email: normalizedEmail,
+  });
+
+  if (accounts.length > 1) {
+    return { mode: "pick", accounts };
+  }
+
   // بعض ردود الـ API ترجع status:false مع بيانات sale صالحة — نسمح لخدمة العملاء/الأدمن
   try {
     const parsed = parseLoginSuccess(data);
     const saleWithRole = await enrichSaleRoleName(parsed.sale, parsed.token);
     const { shouldLoginWithoutAccountId, roleHintFromSale } = await import("./roleService.js");
-    if (shouldLoginWithoutAccountId(roleHintFromSale(saleWithRole))) {
+    if (shouldLoginWithoutAccountId(roleHintFromSale(saleWithRole)) && accounts.length <= 1) {
       const session = setSession(saleWithRole, null);
       return { mode: "done", sale: session.sale, message: parsed.message };
     }
@@ -713,10 +744,7 @@ export async function prepareAccountLogin(email, password) {
     /* continue to account-selection / error handling */
   }
 
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
-  const accounts = mergeLoginAccountChoices(apiChoices);
-  if (accounts.length > 1 || (accounts.length > 0 && needsAccountSelection(data, accounts))) {
+  if (accounts.length > 0 && needsAccountSelection(data, accounts)) {
     return { mode: "pick", accounts };
   }
 
@@ -760,15 +788,9 @@ async function enrichSaleRoleName(sale, token) {
   }
 }
 
-<<<<<<< HEAD
 /** POST /api/account-users/logout — يحرّر is_logged_in على السيرفر */
 async function accountUsersLogout(saleOrId) {
   const id = resolveSaleIdForApi(saleOrId);
-=======
-/** POST /api/account-users/logout */
-async function accountUsersLogout(saleId) {
-  const id = String(saleId ?? "").trim();
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   if (!id) return;
   try {
     await fetch(`${API_BASE}/account-users/logout`, {
@@ -781,14 +803,11 @@ async function accountUsersLogout(saleId) {
   }
 }
 
-<<<<<<< HEAD
 /** مسح جلسة موظف على السيرفر (مثلاً قبل إعادة تسجيل الدخول) */
 export async function clearAccountUserServerSession(saleOrId) {
   await accountUsersLogout(saleOrId);
 }
 
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 async function buildAccountSessionMeta(sale, loginExtras, token = null, accountNameHint = "") {
   const accountId = loginExtras?.account_id ?? sale?.account_id;
   if (accountId == null || accountId === "") return null;
@@ -822,6 +841,7 @@ function laravelAccountSessionMeta(sale, loginExtras, accountName = "") {
   return {
     key: `laravel-${sale?.id ?? "sale"}`,
     accountIds: [String(accountId)],
+    loginAccountId: String(accountId),
     ...(name ? { accountName: name } : {}),
     backend: "laravel",
     localLock: false,
@@ -836,17 +856,13 @@ export async function verifyLoginCredentials(email, password, accountId = null) 
   const body = buildLoginBody(email, password, accountId);
   const hasAccount = accountId != null && accountId !== "";
   const { res, data } = hasAccount
-<<<<<<< HEAD
     ? await postAccountUsersLoginWithStaleRetry(body)
-=======
-    ? await postAccountUsersLogin(body)
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
     : await postPublicLogin(body);
   const apiFailed = !res.ok || data?.status === false;
   if (apiFailed) {
     throwLoginError(res, data);
   }
-  return parseLoginSuccess(data);
+  return parseLoginSuccess(data, hasAccount ? accountId : null);
 }
 
 /** POST /api/send-otp — إرسال رمز التحقق عبر واتساب */
@@ -982,11 +998,7 @@ export async function loginWithEmail(email, password, accountId = null, accountN
 
 export async function logout() {
   const session = getSession();
-<<<<<<< HEAD
   await accountUsersLogout(session?.sale);
-=======
-  await accountUsersLogout(session?.sale?.id);
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   await releasePlatformAccountSession(session).catch(() => {});
   clearSession();
 }
@@ -1037,10 +1049,15 @@ export async function validateStoredAccountSession({ network = true } = {}) {
     const fresh = data?.sale ?? data?.data ?? data;
 
     if (res.ok && fresh?.id) {
+      const loginAccountId =
+        session.accountSession?.loginAccountId
+        ?? session.accountSession?.accountIds?.[0]
+        ?? session.sale.account_id;
       const merged = {
         ...session.sale,
         ...fresh,
-        account_id: fresh.account_id ?? session.sale.account_id,
+        account_id: loginAccountId ?? fresh.account_id ?? session.sale.account_id,
+        account_name: session.accountSession?.accountName ?? session.sale.account_name ?? fresh.account_name,
         // نعتبر الجلسة المحلية سارية طالما المستخدم ما عملش logout
         is_logged_in: 1,
       };
@@ -1099,8 +1116,19 @@ export async function fetchUserProfile(uid) {
   const sale = data?.sale ?? data?.data ?? data;
   if (!sale?.id) return null;
 
-  setSession(sale, session?.accountSession ?? null);
-  return saleToProfile(sale);
+  const loginAccountId =
+    session?.accountSession?.loginAccountId
+    ?? session?.accountSession?.accountIds?.[0]
+    ?? session?.sale?.account_id;
+  setSession(
+    {
+      ...sale,
+      ...(loginAccountId != null && loginAccountId !== "" ? { account_id: loginAccountId } : {}),
+      ...(session?.sale?.token ? { token: session.sale.token } : {}),
+    },
+    session?.accountSession ?? null,
+  );
+  return saleToProfile(getSession()?.sale ?? sale);
 }
 
 export async function getIdToken() {

@@ -15,8 +15,8 @@ import {
   resolveNationalityId,
   resolveNationalityLabel,
 } from "../../hooks/useNationalities.js";
-import { getDriverBankingData, saveDriverBankingData, bankingStatusFromBalance, isWalletBalanceDebtor } from "../../lib/driverBanking.js";
-import { createDriverRecord, updateDriverRecord } from "../../services/driverService.js";
+import { getDriverBankingData, saveDriverBankingData, parseWalletBalance, bankingStatusFromBalance, isWalletBalanceDebtor } from "../../lib/driverBanking.js";
+import { createDriverRecord, updateDriverRecord, setDriverWalletBalance } from "../../services/driverService.js";
 import { fetchAllDrivers } from "../../services/driverSaleChatService.js";
 
 const DRIVER_ID_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
@@ -183,12 +183,13 @@ const SelectField = ({ label, value, onChange, options, placeholder, required, l
       {label}
       {required ? " *" : ""}
     </label>
+    <div className="relative">
     <select
       value={value}
       onChange={onChange}
       required={required}
       disabled={loading || disabled}
-      className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-[#c9a84c] bg-white text-right appearance-none disabled:bg-gray-50 disabled:text-gray-400 disabled:opacity-100"
+      className="w-full border border-gray-200 rounded-xl px-3 py-2.5 pl-9 text-sm focus:outline-none focus:border-[#c9a84c] bg-white text-right appearance-none disabled:bg-gray-50 disabled:text-gray-400 disabled:opacity-100"
     >
       <option value="" disabled hidden>
         {placeholder}
@@ -206,6 +207,12 @@ const SelectField = ({ label, value, onChange, options, placeholder, required, l
         );
       })}
     </select>
+    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+      </svg>
+    </span>
+    </div>
   </div>
 );
 
@@ -423,8 +430,8 @@ export default function DriverFormModal({ isOpen, onClose, driverData, onSaved, 
     try {
       const { banking_status: bankingStatusRaw, balance: balanceRaw, account_owner, bank_account_number, ...driverFields } = form;
       const bankingStatus = bankingStatusRaw === "غير مؤهل" ? "غير مؤهل" : "مؤهل";
-      const balance = balanceRaw;
-      const walletBalance = Number(balance) || 0;
+      const parsedBalance = parseWalletBalance(balanceRaw);
+      const walletBalance = Number.isFinite(parsedBalance) ? parsedBalance : 0;
       const nationalityId = resolveNationalityId(form.nationality, nationalityItems);
       const selectedCity = cities.find((c) => String(c.name) === String(form.address));
       const cityId = selectedCity?.id != null ? Number(selectedCity.id) || selectedCity.id : 1;
@@ -481,10 +488,14 @@ export default function DriverFormModal({ isOpen, onClose, driverData, onSaved, 
         Object.entries(fileMap).forEach(([k, file]) => { if (file) fd.append(k, file); });
         const res = await updateDriverRecord(driverData.id, fd);
         if (res.ok || res.status < 500) {
-          saveDriverBankingData(driverData.id, {
-            bankingStatus,
-            balance: walletBalance,
-          });
+          try {
+            await setDriverWalletBalance(driverData.id, walletBalance, bankingStatus);
+          } catch {
+            saveDriverBankingData(driverData.id, {
+              bankingStatus,
+              balance: walletBalance,
+            });
+          }
           setSuccess(true);
           onSaved({
             ...(driverData || {}),
@@ -530,30 +541,30 @@ export default function DriverFormModal({ isOpen, onClose, driverData, onSaved, 
         const res = await createDriverRecord(fd);
 
         if (res.ok) {
-          const refreshedDrivers = await fetchAllDrivers().catch(() => []);
-          const driverExists = Array.isArray(refreshedDrivers) && refreshedDrivers.some(driver => String(driver.id) === driverId);
-
-          if (!driverExists) {
-            // قد يتأخر ظهور السائق في قائمة الأكونت — نعتبر الإضافة نجحت
-            saveDriverBankingData(driverId, {
+          const createdJson = await res.json().catch(() => ({}));
+          const createdId = String(
+            createdJson?.id
+            ?? createdJson?.data?.id
+            ?? createdJson?.driver?.id
+            ?? createdJson?.data?.driver?.id
+            ?? driverId
+          );
+          try {
+            await setDriverWalletBalance(createdId, walletBalance, bankingStatus);
+          } catch {
+            saveDriverBankingData(createdId, {
               bankingStatus,
               balance: walletBalance,
             });
-            setSuccess(true);
-            onSaved({ id: driverId, name: form.name, phone: apiForm.phone, ...apiForm });
-            onToast?.("success", "تم إضافة السائق بنجاح");
-            setTimeout(() => { setSuccess(false); onClose(); }, 800);
-            return;
           }
 
-          const createdDriver = refreshedDrivers.find((driver) => String(driver.id) === driverId);
+          const refreshedDrivers = await fetchAllDrivers().catch(() => []);
+          const createdDriver = Array.isArray(refreshedDrivers)
+            ? refreshedDrivers.find((driver) => String(driver.id) === createdId)
+            : null;
 
-          saveDriverBankingData(driverId, {
-            bankingStatus,
-            balance: walletBalance,
-          });
           setSuccess(true);
-          onSaved(createdDriver ?? { id: driverId, name: form.name, phone: apiForm.phone });
+          onSaved(createdDriver ?? { id: createdId, name: form.name, phone: apiForm.phone, ...apiForm });
           onToast?.("success", "تم إضافة السائق بنجاح");
           setTimeout(() => { setSuccess(false); onClose(); }, 800);
         } else {
@@ -708,6 +719,12 @@ export default function DriverFormModal({ isOpen, onClose, driverData, onSaved, 
               </select>
             </div>
             <FileUpload label="صورة السيارة (اختياري)" name="car_image" files={fileMap} onFileChange={onFileChange}/>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <FileUpload label="صورة الأمام (اختياري)" name="car_front_image" files={fileMap} onFileChange={onFileChange}/>
+              <FileUpload label="صورة الخلف (اختياري)" name="car_back_image" files={fileMap} onFileChange={onFileChange}/>
+              <FileUpload label="صورة اليمين (اختياري)" name="car_right_side_image" files={fileMap} onFileChange={onFileChange}/>
+              <FileUpload label="صورة اليسار (اختياري)" name="car_left_side_image" files={fileMap} onFileChange={onFileChange}/>
+            </div>
             <FileUpload label="صورة الرخصة (اختياري)" name="license_image" files={fileMap} onFileChange={onFileChange}/>
           </div>
 

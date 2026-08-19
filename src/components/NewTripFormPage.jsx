@@ -19,11 +19,7 @@ import { API_PERM } from "../lib/apiPermissionIds.js";
 import { PERMISSIONS } from "../lib/permissions.js";
 import { useToast } from "../lib/toast";
 import MapPickerModal, { MapPointButton } from "./ui/MapPickerModal";
-<<<<<<< HEAD
 import NationalitySelect from "./ui/NationalitySelect.jsx";
-=======
-import { useNationalities } from "../hooks/useNationalities.js";
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
 // ── Shared primitives ──────────────────────────────────────────────
 const Pill = ({ label, active, onClick }) => (
@@ -856,10 +852,6 @@ function AddPassengerModal({
   canAddClient,
   onAddClient,
 }) {
-<<<<<<< HEAD
-=======
-  const { names: nationalityOptions, loading: nationalitiesLoading } = useNationalities(true);
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   const [customerId, setCustomerId] = useState("");
   const [fullName, setFullName] = useState("");
   const [nationality, setNationality] = useState("");
@@ -955,27 +947,12 @@ function AddPassengerModal({
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="الجنسية">
-<<<<<<< HEAD
           <NationalitySelect
             value={nationality}
             onChange={setNationality}
             searchable
             disabled={Boolean(customerId)}
             emptyLabel="اختر الجنسية"
-=======
-          <OptionsSearchSelect
-            value={nationality}
-            onChange={setNationality}
-            disabled={Boolean(customerId) || nationalitiesLoading}
-            placeholder={nationalitiesLoading ? "جاري تحميل الجنسيات..." : "ابحث عن الجنسية..."}
-            emptyLabel="اختر الجنسية"
-            options={[
-              ...(nationality && !nationalityOptions.includes(nationality)
-                ? [{ value: nationality, label: nationality }]
-                : []),
-              ...nationalityOptions.map((n) => ({ value: n, label: n })),
-            ]}
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
           />
         </Field>
         <Field label="الجنس">
@@ -1525,10 +1502,6 @@ export default function NewTripFormPage() {
   const canCreate = can(PERMISSIONS.TRIPS_ADS_CREATE) || can(PERMISSIONS.TRIPS_CREATE);
   const canAddClient = typeof canId === "function" ? canId(API_PERM.ADD_CLIENT) : can(PERMISSIONS.CLIENTS_CREATE);
   const canAddBroker = typeof canId === "function" ? canId(API_PERM.BROKER_ADD) : false;
-<<<<<<< HEAD
-=======
-  const { names: nationalityOptions, loading: nationalitiesLoading } = useNationalities(true);
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
   const [tripCard,    setTripCard]    = useState("subscription");
   const [passengers,  setPassengers]  = useState("single");
@@ -2247,11 +2220,7 @@ export default function NewTripFormPage() {
 
       {/* بيانات العميل — NOT group+multi+both */}
       {!isGroupMulti && (
-<<<<<<< HEAD
         <Section title="بيانات العميل" sub="معلومات العميل الأساسية" allowOverflow
-=======
-        <Section title="بيانات العميل" sub="معلومات العميل الأساسية"
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
           icon={<svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>}>
           <div className="space-y-3">
             <Field label="الراكب الأساسي (من العملاء) *">
@@ -2329,27 +2298,12 @@ export default function NewTripFormPage() {
               </Field>
             </div>
             <Field label="الجنسية">
-<<<<<<< HEAD
               <NationalitySelect
                 value={nationality}
                 onChange={setNationality}
                 searchable
                 disabled={Boolean(customerId)}
                 emptyLabel="اختر الجنسية"
-=======
-              <OptionsSearchSelect
-                value={nationality}
-                onChange={setNationality}
-                placeholder={nationalitiesLoading ? "جاري تحميل الجنسيات..." : "ابحث عن الجنسية..."}
-                disabled={Boolean(customerId) || nationalitiesLoading}
-                emptyLabel="اختر الجنسية"
-                options={[
-                  ...(nationality && !nationalityOptions.includes(nationality)
-                    ? [{ value: nationality, label: nationality }]
-                    : []),
-                  ...nationalityOptions.map((n) => ({ value: n, label: n })),
-                ]}
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
               />
             </Field>
             <div className="grid grid-cols-2 gap-3">
@@ -2382,11 +2336,7 @@ export default function NewTripFormPage() {
       )}
 
       {/* تفاصيل الرحلة والمركبة */}
-<<<<<<< HEAD
       <Section title="تفاصيل الرحلة والمركبة" sub="نظرة عامة على الرحلة" allowOverflow
-=======
-      <Section title="تفاصيل الرحلة والمركبة" sub="نظرة عامة على الرحلة"
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
         icon={<svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 5H4m0 0l4 4m-4-4l4-4" /></svg>}>
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
@@ -2404,26 +2354,11 @@ export default function NewTripFormPage() {
               />
             </Field>
             <Field label="جنسية السائق المقترحة (اختياري)">
-<<<<<<< HEAD
               <NationalitySelect
                 value={driverNat}
                 onChange={setDriverNat}
                 searchable
                 emptyLabel="اختر الجنسية"
-=======
-              <OptionsSearchSelect
-                value={driverNat}
-                onChange={setDriverNat}
-                placeholder={nationalitiesLoading ? "جاري تحميل الجنسيات..." : "ابحث عن الجنسية..."}
-                disabled={nationalitiesLoading}
-                emptyLabel="اختر الجنسية"
-                options={[
-                  ...(driverNat && !nationalityOptions.includes(driverNat)
-                    ? [{ value: driverNat, label: driverNat }]
-                    : []),
-                  ...nationalityOptions.map((n) => ({ value: n, label: n })),
-                ]}
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
               />
             </Field>
           </div>

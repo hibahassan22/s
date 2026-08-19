@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { useToast } from "../lib/toast";
 import { useAuthContext } from "../context/AuthContext.jsx";
 import { usePermissions } from "../hooks/usePermissions.js";
@@ -25,11 +26,7 @@ import {
   validatePhoneTenDigitsFiveStart,
   normalizeSaudiPhoneForInputFiveStart,
 } from "../lib/phoneValidation.js";
-<<<<<<< HEAD
 import NationalitySelect, { NationalityFilterSelect } from "./ui/NationalitySelect.jsx";
-=======
-import { useNationalities } from "../hooks/useNationalities.js";
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
 const API_BASE = "/api";
 
@@ -81,6 +78,7 @@ const ClientDetailsModal = ({
   onAddNote,
 }) => {
   const toast = useToast();
+  const navigate = useNavigate();
   const { can } = usePermissions();
   const canView = can(PERMISSIONS.CLIENTS_READ);
   const canEdit = can(PERMISSIONS.CLIENTS_EDIT);
@@ -90,10 +88,6 @@ const ClientDetailsModal = ({
   const [editedClient, setEditedClient] = useState(null);
   const [noteText, setNoteText] = useState("");
   const [saving, setSaving] = useState(false);
-<<<<<<< HEAD
-=======
-  const { names: nationalityOptions, loading: nationalitiesLoading } = useNationalities(isOpen);
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
   useEffect(() => {
     if (isOpen && client) {
@@ -263,31 +257,12 @@ const ClientDetailsModal = ({
 
               <div className="space-y-1.5 text-right">
                 <label className="text-xs font-medium text-gray-400 block">الجنسية</label>
-<<<<<<< HEAD
                 <NationalitySelect
                   value={editedClient.nationality || ""}
                   onChange={(nationality) => setEditedClient({ ...editedClient, nationality })}
                   enabled={isOpen}
                   inputClassName="w-full border border-gray-200 rounded-xl px-4 py-2 text-gray-700 text-sm focus:outline-none focus:border-amber-500 text-right bg-white appearance-none disabled:opacity-60"
                 />
-=======
-                <select
-                  value={editedClient.nationality || ""}
-                  onChange={(e) => setEditedClient({ ...editedClient, nationality: e.target.value })}
-                  disabled={nationalitiesLoading}
-                  className="w-full border border-gray-200 rounded-xl px-4 py-2 text-gray-700 text-sm focus:outline-none focus:border-amber-500 text-right bg-white appearance-none disabled:opacity-60"
-                >
-                  <option value="" disabled hidden>
-                    {nationalitiesLoading ? "جاري تحميل الجنسيات..." : "اختر الجنسية"}
-                  </option>
-                  {editedClient.nationality && !nationalityOptions.includes(editedClient.nationality) && (
-                    <option value={editedClient.nationality}>{editedClient.nationality}</option>
-                  )}
-                  {nationalityOptions.map((n) => (
-                    <option key={n} value={n}>{n}</option>
-                  ))}
-                </select>
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
               </div>
 
               <div className="space-y-1.5 text-right">
@@ -387,7 +362,16 @@ const ClientDetailsModal = ({
               {editedClient.tripHistory && editedClient.tripHistory.length > 0 ? (
                 <>
                   {editedClient.tripHistory.map((trip, idx) => (
-                    <div key={idx} className="bg-[#FAF8F5] border border-gray-100 rounded-2xl p-4 shadow-sm">
+                    <button
+                      key={trip.tripId || idx}
+                      type="button"
+                      onClick={() => {
+                        if (!trip.tripId) return;
+                        onClose();
+                        navigate(`/trips/${encodeURIComponent(trip.tripId)}`);
+                      }}
+                      className="w-full text-right bg-[#FAF8F5] border border-gray-100 rounded-2xl p-4 shadow-sm hover:border-[#c9a84c] hover:bg-amber-50/40 transition-colors"
+                    >
                       <div className="flex items-center justify-between gap-3 flex-wrap">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-sm font-bold text-[#b88121]">{trip.id}</span>
@@ -408,7 +392,11 @@ const ClientDetailsModal = ({
                           ? new Date(trip.date).toLocaleDateString("ar-SA")
                           : "—"}
                       </span>
-                    </div>
+                      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-gray-500">
+                        <span>سيلز: {trip.salesName || "—"}</span>
+                        <span>الأكونت: {trip.accountName || "—"}</span>
+                      </div>
+                    </button>
                   ))}
                   {canExport && (
                   <button
@@ -417,6 +405,8 @@ const ClientDetailsModal = ({
                         "رقم الرحلة": t.id ?? "—",
                         "من": t.from ?? "—",
                         "إلى": t.to ?? "—",
+                        "سيلز": t.salesName || "—",
+                        "الأكونت": t.accountName || "—",
                         "التاريخ": t.date
                           ? new Date(t.date).toLocaleDateString("ar-SA")
                           : "—",
@@ -474,15 +464,11 @@ export default function ClientsPage() {
 
   const [filterGender, setFilterGender] = useState("");
   const [filterNationality, setFilterNationality] = useState("");
-<<<<<<< HEAD
 
   const nationalityFilterExtras = useMemo(
     () => [...new Set(clients.map((c) => c.nationality).filter(Boolean))],
     [clients],
   );
-=======
-  const { names: nationalityFilterOptions } = useNationalities(true);
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
   const filteredClients = useMemo(
     () => filterByGlobalSearch(clients, searchQuery, (c) => [
@@ -497,11 +483,7 @@ export default function ClientsPage() {
       if (filterNationality && c.nationality !== filterNationality) return false;
       return true;
     }),
-<<<<<<< HEAD
     [clients, searchQuery, filterGender, filterNationality]
-=======
-    [clients, searchQuery]
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   );
 
   const mapCustomerToClient = (item) => ({
@@ -759,30 +741,11 @@ export default function ClientsPage() {
             <option value="ذكر">ذكر</option>
             <option value="أنثى">أنثى</option>
           </select>
-<<<<<<< HEAD
           <NationalityFilterSelect
             value={filterNationality}
             onChange={setFilterNationality}
             extraOptions={nationalityFilterExtras}
           />
-=======
-          <select
-            value={filterNationality}
-            onChange={(e) => setFilterNationality(e.target.value)}
-            className="h-9 border border-gray-200 rounded-xl px-3 text-sm focus:border-[#c9a84c] focus:outline-none bg-white text-right appearance-none"
-          >
-            <option value="">جميع الجنسيات</option>
-            {nationalityFilterOptions.map((n) => (
-              <option key={n} value={n}>{n}</option>
-            ))}
-            {[...new Set(clients.map((c) => c.nationality).filter(Boolean))]
-              .filter((n) => !nationalityFilterOptions.includes(n))
-              .sort()
-              .map((n) => (
-                <option key={n} value={n}>{n}</option>
-              ))}
-          </select>
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
         </div>
       </div>
 

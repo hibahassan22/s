@@ -132,16 +132,35 @@ export function resolveTripSalesNames(trip) {
   const names = normalizeTripSales(trip)
     .map((s) => s.name)
     .filter(Boolean);
-  return names.length ? names.join("، ") : "—";
+  if (names.length) return names.join("، ");
+  const fallback = String(
+    trip?.sales_name
+    ?? trip?.sale_name
+    ?? trip?.created_by_name
+    ?? trip?.assigned_to_name
+    ?? "",
+  ).trim();
+  return fallback || "—";
 }
 
-/** دمج sales / الراكب من trip-without-drivers على قوائم الـ overview اللي ناقصة */
+/** دمج sales / الراكب / السائق من القوائم الغنية على قوائم الـ overview الناقصة */
 export function enrichTripsWithSalesRelations(baseTrips = [], richTrips = []) {
   const byId = new Map();
   for (const trip of richTrips) {
     const id = String(trip?.id ?? "").trim();
     if (id) byId.set(id, trip);
   }
+
+  const hasText = (v) => {
+    const s = String(v ?? "").trim();
+    return s !== "" && s !== "—";
+  };
+
+  const driverHasName = (d) => {
+    if (!d || typeof d !== "object") return false;
+    return hasText([d.name, d.last_name].filter(Boolean).join(" "));
+  };
+
   return (baseTrips ?? []).map((trip) => {
     const rich = byId.get(String(trip?.id ?? "").trim());
     if (!rich) {
@@ -150,19 +169,33 @@ export function enrichTripsWithSalesRelations(baseTrips = [], richTrips = []) {
     }
     const baseSales = normalizeTripSales(trip);
     const richSales = normalizeTripSales(rich);
-    const sales = baseSales.length ? baseSales : richSales;
+    const sales = baseSales.some((s) => s.name) ? baseSales : (richSales.length ? richSales : baseSales);
+    const mainPassenger = trip.main_passenger ?? rich.main_passenger ?? null;
+    const driver = driverHasName(trip.driver) ? trip.driver : (rich.driver ?? trip.driver ?? null);
+    const customerPhone = hasText(trip.customer_phone)
+      ? trip.customer_phone
+      : resolveTripCustomerPhone({ ...rich, main_passenger: mainPassenger });
     return {
       ...trip,
       sales,
-      main_passenger: trip.main_passenger ?? rich.main_passenger ?? null,
-      driver: trip.driver ?? rich.driver ?? null,
-      customer_phone: trip.customer_phone || rich.customer_phone || resolveTripCustomerPhone(rich),
+      main_passenger: mainPassenger,
+      driver,
+      customer_phone: customerPhone,
     };
   });
 }
 
 async function fetchTripWithoutDriversRichList() {
   const res = await fetch(`${API_BASE}/trip-without-drivers`, {
+    headers: await paymentRequestHeaders(),
+  });
+  if (!res.ok) return [];
+  return parseTripListResponse(await res.json()).map(normalizeWithoutDriverTrip);
+}
+
+/** GET /api/trips-without-bydriver — رحلات مسندة بأسماء السائق والسيلز والراكب */
+async function fetchTripsWithoutByDriverRichList() {
+  const res = await fetch(`${API_BASE}/trips-without-bydriver`, {
     headers: await paymentRequestHeaders(),
   });
   if (!res.ok) return [];
@@ -557,15 +590,19 @@ function buildDriverMapFromTrips(withDriverTrips = [], withoutDriverTrips = []) 
 
 /** أدمن / مدير العملاء / مدير خدمة العملاء / مدير: with-driver + without-driver + total */
 async function fetchTripListFromOverviewApis({ retryHasDriver = false } = {}) {
-  const [totalOv, withDriverOv, withoutDriverOv, richOffered] = await Promise.all([
+  const [totalOv, withDriverOv, withoutDriverOv, richOffered, richAssigned] = await Promise.all([
     fetchTripsTotalOverview().catch(() => ({ trips_count: 0 })),
     fetchTripsWithDriverOverview().catch(() => ({ trips_count: 0, trips: [] })),
     fetchTripsWithoutDriverOverview().catch(() => ({ trips_count: 0, trips: [] })),
     fetchTripWithoutDriversRichList().catch(() => []),
+    fetchTripsWithoutByDriverRichList().catch(() => []),
   ]);
 
   const assignedTrips = sortTripsByRecent(
-    (withDriverOv.trips ?? []).map(normalizeWithoutDriverTrip),
+    enrichTripsWithSalesRelations(
+      (withDriverOv.trips ?? []).map(normalizeWithoutDriverTrip),
+      richAssigned,
+    ),
   );
   const offeredTrips = sortTripsByRecent(
     enrichTripsWithSalesRelations(
@@ -702,8 +739,16 @@ export async function fetchTripListPageData({ retryHasDriver = false } = {}) {
 /** سجل الرحلات (مع سائق) */
 export async function fetchAllTripsForList() {
   if (await shouldUseTripOverviewApis()) {
-    const { trips } = await fetchTripsWithDriverOverview();
-    return sortTripsByRecent((trips ?? []).map(normalizeWithoutDriverTrip));
+    const [{ trips }, richAssigned] = await Promise.all([
+      fetchTripsWithDriverOverview(),
+      fetchTripsWithoutByDriverRichList().catch(() => []),
+    ]);
+    return sortTripsByRecent(
+      enrichTripsWithSalesRelations(
+        (trips ?? []).map(normalizeWithoutDriverTrip),
+        richAssigned,
+      ),
+    );
   }
 
   const saleId = await resolveCurrentSaleIdForScope().catch(() => "");
@@ -937,10 +982,19 @@ function buildTripPaymentFormData(payment, options = {}) {
     append("payment_type", paymentType);
     append(
       "trip_edit_request_id",
-      payment.trip_edit_request_id ?? payment.recipient_driver_id,
+      String(payment.trip_edit_request_id ?? "").startsWith("bw-")
+        ? ""
+        : (payment.trip_edit_request_id ?? payment.recipient_driver_id),
     );
+    append("broker_id", payment.broker_id);
+    append("broker_commission", payment.broker_commission ?? payment.amount);
     append("receiver_name", payment.receiver_name ?? payment.recipient_name);
-    if (payment.transfer_image) fd.append("transfer_image", payment.transfer_image);
+    if (payment.transfer_image) {
+      fd.append("transfer_image", payment.transfer_image);
+      if (String(paymentType) === "refund") {
+        fd.append("refund_image", payment.transfer_image);
+      }
+    }
     return finalize();
   }
 
@@ -987,7 +1041,12 @@ export function buildAssignDriverV2FormData(assign) {
     receiver_name: assign.receiver_name ?? assign.recipient_name,
     recipient_mode: assign.recipient_mode,
     payment_type: assign.payment_type,
-    trip_edit_request_id: assign.trip_edit_request_id ?? assign.recipient_driver_id,
+    trip_edit_request_id: String(assign.trip_edit_request_id ?? "").startsWith("bw-")
+      ? ""
+      : (assign.trip_edit_request_id || undefined),
+    broker_id: assign.broker_id,
+    broker_commission: assign.broker_commission ?? assign.amount,
+    amount: assign.amount ?? assign.broker_commission,
     transfer_image: assign.transfer_image,
     next_payment_date: assign.next_payment_date,
     next_payment_amount: assign.next_payment_amount,
@@ -1519,31 +1578,117 @@ function formatOperationDaysText(trip) {
   return "";
 }
 
-export function buildOfferedTripEditForm(trip) {
-  if (!trip) {
-    return {
-      trip_date: "",
-      from: "",
-      to: "",
-      trip_type: "",
-      route_type: "",
-      route_direction: "",
-      subscription_type: "",
-      total_price: "",
-      our_commission: "",
-      departure_time: "",
-      return_time: "",
-      trip_notes: "",
-      status: "pending",
-      driver_id: "",
-      passengers_count: "",
-      operation_days_text: "",
-      sales_ids: [],
-    };
-  }
+function pickPrimaryPassenger(trip) {
+  if (!trip || typeof trip !== "object") return null;
+  return (
+    trip["الراكب الاساسى"]
+    ?? trip["الراكب الأساسي"]
+    ?? trip.main_passenger
+    ?? trip.primary_passenger
+    ?? null
+  );
+}
 
-  const salesIds = Array.isArray(trip.sales)
-    ? trip.sales.map((s) => String(s.id)).filter(Boolean)
+function toCoordValue(value) {
+  if (value == null || value === "") return "";
+  const n = Number(value);
+  return Number.isFinite(n) ? n : "";
+}
+
+function daysToLabels(raw) {
+  if (Array.isArray(raw)) return raw.map((d) => String(d).trim()).filter(Boolean);
+  if (typeof raw === "string") {
+    return raw.split(/[،,]/).map((s) => s.trim()).filter(Boolean);
+  }
+  return [];
+}
+
+function passengerToForm(raw, trip = {}) {
+  const p = raw && typeof raw === "object" ? raw : {};
+  return {
+    customer_id: p.customer_id ?? p.client_id ?? "",
+    full_name: p.full_name ?? p.name ?? "",
+    nationality: p.nationality ?? "",
+    gender: p.gender ?? "",
+    operation_days: daysToLabels(p.operation_days ?? trip.operation_days),
+    start_lat: toCoordValue(p.start_lat ?? trip.start_lat),
+    start_lng: toCoordValue(p.start_lng ?? trip.start_lng),
+    end_lat: toCoordValue(p.end_lat ?? trip.end_lat),
+    end_lng: toCoordValue(p.end_lng ?? trip.end_lng),
+    departure_time: toTimeInputValue(p.departure_time ?? trip.departure_time ?? trip.start_time),
+    return_time: toTimeInputValue(p.return_time ?? trip.return_time),
+    notes: p.notes ?? "",
+  };
+}
+
+function exceptionToForm(raw) {
+  return {
+    exception_date: toDateInputValue(raw?.exception_date ?? raw?.date),
+    departure_time: toTimeInputValue(raw?.departure_time),
+    return_time: toTimeInputValue(raw?.return_time),
+    notes: raw?.notes ?? "",
+  };
+}
+
+function stopToForm(raw) {
+  const s = raw && typeof raw === "object" ? raw : {};
+  return {
+    from: s.from ?? s.from_city ?? "",
+    to: s.to ?? s.to_city ?? "",
+    start_lat: toCoordValue(s.start_lat ?? s.from_lat),
+    start_lng: toCoordValue(s.start_lng ?? s.from_lng),
+    end_lat: toCoordValue(s.end_lat ?? s.to_lat),
+    end_lng: toCoordValue(s.end_lng ?? s.to_lng),
+    notes: s.notes ?? "",
+  };
+}
+
+export function isMultiRouteType(routeType) {
+  return /مختلف|متعدد|multi/i.test(String(routeType ?? ""));
+}
+
+function emptyOfferedTripEditForm() {
+  return {
+    trip_date: "",
+    from: "",
+    to: "",
+    trip_type: "",
+    route_type: "",
+    route_direction: "",
+    subscription_type: "",
+    total_price: "",
+    our_commission: "",
+    departure_time: "",
+    return_time: "",
+    trip_notes: "",
+    status: "pending",
+    driver_id: "",
+    passengers_count: "",
+    operation_days_text: "",
+    sales_ids: [],
+    trip_days_count: "",
+    start_lat: "",
+    start_lng: "",
+    end_lat: "",
+    end_lng: "",
+    primary_passenger: passengerToForm(null),
+    trip_passengers: [],
+    trip_stops: [],
+    trip_exceptions: [],
+  };
+}
+
+export function buildOfferedTripEditForm(trip) {
+  if (!trip) return emptyOfferedTripEditForm();
+
+  const salesIds = Array.isArray(trip.sales_ids) && trip.sales_ids.length
+    ? trip.sales_ids.map(String).filter(Boolean)
+    : Array.isArray(trip.sales)
+      ? trip.sales.map((s) => String(s.id)).filter(Boolean)
+      : [];
+
+  const extraPassengers = Array.isArray(trip.trip_passengers)
+    ? trip.trip_passengers
     : [];
 
   return {
@@ -1564,6 +1709,15 @@ export function buildOfferedTripEditForm(trip) {
     passengers_count: trip.passengers_count ?? "",
     operation_days_text: formatOperationDaysText(trip),
     sales_ids: salesIds,
+    trip_days_count: trip.trip_days_count ?? (daysToLabels(trip.operation_days).length || ""),
+    start_lat: toCoordValue(trip.start_lat),
+    start_lng: toCoordValue(trip.start_lng),
+    end_lat: toCoordValue(trip.end_lat),
+    end_lng: toCoordValue(trip.end_lng),
+    primary_passenger: passengerToForm(pickPrimaryPassenger(trip), trip),
+    trip_passengers: extraPassengers.map((p) => passengerToForm(p, trip)),
+    trip_stops: (Array.isArray(trip.trip_stops) ? trip.trip_stops : []).map(stopToForm),
+    trip_exceptions: (Array.isArray(trip.trip_exceptions) ? trip.trip_exceptions : []).map(exceptionToForm),
   };
 }
 
@@ -1573,6 +1727,75 @@ function formatApiTimeValue(value) {
   if (/^\d{2}:\d{2}:\d{2}$/.test(v)) return v;
   if (/^\d{2}:\d{2}$/.test(v)) return `${v}:00`;
   return v;
+}
+
+function jsonEqual(a, b) {
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+}
+
+function serializePassenger(p) {
+  if (!p) return null;
+  const out = {
+    full_name: String(p.full_name ?? "").trim(),
+    nationality: p.nationality || "سعودي",
+    gender: p.gender || "ذكر",
+    operation_days: daysToLabels(p.operation_days),
+  };
+  const cid = Number(p.customer_id);
+  if (Number.isFinite(cid) && cid > 0) out.customer_id = cid;
+  else if (p.customer_id != null && String(p.customer_id).trim() !== "") {
+    out.customer_id = p.customer_id;
+  }
+  const startLat = Number(p.start_lat);
+  const startLng = Number(p.start_lng);
+  if (Number.isFinite(startLat) && Number.isFinite(startLng)) {
+    out.start_lat = startLat;
+    out.start_lng = startLng;
+  }
+  const endLat = Number(p.end_lat);
+  const endLng = Number(p.end_lng);
+  if (Number.isFinite(endLat) && Number.isFinite(endLng)) {
+    out.end_lat = endLat;
+    out.end_lng = endLng;
+  }
+  const dep = formatApiTimeValue(p.departure_time);
+  if (dep) out.departure_time = dep;
+  const ret = formatApiTimeValue(p.return_time);
+  out.return_time = ret ?? null;
+  if (p.notes != null && String(p.notes).trim() !== "") {
+    out.notes = String(p.notes).trim();
+  }
+  return out;
+}
+
+function serializeException(ex) {
+  return {
+    exception_date: toDateInputValue(ex?.exception_date),
+    departure_time: formatApiTimeValue(ex?.departure_time) ?? "",
+    return_time: formatApiTimeValue(ex?.return_time) ?? "",
+    notes: String(ex?.notes ?? "").trim(),
+  };
+}
+
+function serializeStop(s) {
+  const out = {
+    from: String(s?.from ?? "").trim(),
+    to: String(s?.to ?? "").trim(),
+    notes: String(s?.notes ?? "").trim(),
+  };
+  const startLat = Number(s?.start_lat);
+  const startLng = Number(s?.start_lng);
+  if (Number.isFinite(startLat) && Number.isFinite(startLng)) {
+    out.start_lat = startLat;
+    out.start_lng = startLng;
+  }
+  const endLat = Number(s?.end_lat);
+  const endLng = Number(s?.end_lng);
+  if (Number.isFinite(endLat) && Number.isFinite(endLng)) {
+    out.end_lat = endLat;
+    out.end_lng = endLng;
+  }
+  return out;
 }
 
 export function buildOfferedTripUpdatePayload(form, original) {
@@ -1621,6 +1844,43 @@ export function buildOfferedTripUpdatePayload(form, original) {
   const newSales = [...(form.sales_ids ?? [])].map(String).sort().join(",");
   if (origSales !== newSales && Array.isArray(form.sales_ids)) {
     payload.sales_ids = form.sales_ids;
+  }
+
+  const setCoordIfChanged = (key, val) => {
+    const next = val === "" || val == null ? "" : Number(val);
+    const orig = original?.[key] === "" || original?.[key] == null ? "" : Number(original?.[key]);
+    if (!valuesEqual(next, orig) && next !== "" && Number.isFinite(next)) payload[key] = next;
+  };
+  setCoordIfChanged("start_lat", form.start_lat);
+  setCoordIfChanged("start_lng", form.start_lng);
+  setCoordIfChanged("end_lat", form.end_lat);
+  setCoordIfChanged("end_lng", form.end_lng);
+
+  setIfChanged("trip_days_count", form.trip_days_count);
+
+  const isMulti = isMultiRouteType(form.route_type) || isMultiRouteType(original?.route_type);
+  if (isMulti) {
+    const primary = serializePassenger(form.primary_passenger);
+    const origPrimary = serializePassenger(original?.primary_passenger);
+    if (primary && !jsonEqual(primary, origPrimary)) {
+      payload["الراكب الاساسى"] = primary;
+    }
+
+    const extras = (form.trip_passengers ?? []).map(serializePassenger).filter(Boolean);
+    const origExtras = (original?.trip_passengers ?? []).map(serializePassenger).filter(Boolean);
+    if (!jsonEqual(extras, origExtras)) payload.trip_passengers = extras;
+
+    const stops = (form.trip_stops ?? []).map(serializeStop);
+    const origStops = (original?.trip_stops ?? []).map(serializeStop);
+    if (!jsonEqual(stops, origStops)) payload.trip_stops = stops;
+
+    const exceptions = (form.trip_exceptions ?? [])
+      .filter((ex) => String(ex?.exception_date ?? "").trim())
+      .map(serializeException);
+    const origExceptions = (original?.trip_exceptions ?? [])
+      .filter((ex) => String(ex?.exception_date ?? "").trim())
+      .map(serializeException);
+    if (!jsonEqual(exceptions, origExceptions)) payload.trip_exceptions = exceptions;
   }
 
   return payload;

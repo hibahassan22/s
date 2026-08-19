@@ -1,5 +1,7 @@
 import { fetchSalesById } from "../services/salesService.js";
 import { fetchAccountUsers, fetchPlatformAccounts } from "../services/platformAccountsService.js";
+import { getIdToken } from "../services/authService.js";
+import { fetchDriverById } from "./driverStatuses.js";
 import { withoutDriverStatusToArabic } from "./tripWithoutStatus.js";
 import { refundMethodLabel } from "./refundMethods.js";
 import { normalizeMediaUrl } from "./driverMedia.js";
@@ -511,6 +513,119 @@ function sortAssignDetailRows(rows) {
   });
 }
 
+function driverDisplayName(d) {
+  if (!d || typeof d !== "object") return "";
+  return (
+    [d.name, d.last_name].filter(Boolean).join(" ").trim()
+    || String(d.full_name ?? d.fullName ?? d.driver_name ?? "").trim()
+    || String(d.phone ?? d.phone_number ?? "").trim()
+  );
+}
+
+function driverRecordKeys(d) {
+  if (!d || typeof d !== "object") return [];
+  return [
+    d.id,
+    d.user_id,
+    d.userId,
+    d.firebase_uid,
+    d.firebaseUid,
+    d.firebase_id,
+    d.uid,
+    d.driver_id,
+    d.driverId,
+    d.auth_uid,
+    d.uuid,
+  ]
+    .filter((k) => k != null && k !== "")
+    .map(String);
+}
+
+export function registerDriverLookup(lookups, d) {
+  if (!lookups || !d) return;
+  if (!lookups.driversByKey) lookups.driversByKey = new Map();
+  if (!lookups.driverRecords) lookups.driverRecords = new Map();
+  const name = driverDisplayName(d);
+  if (!name) return;
+  for (const key of driverRecordKeys(d)) {
+    lookups.driversByKey.set(key, name);
+    lookups.driverRecords.set(key, d);
+  }
+}
+
+function looksLikeDriverId(value) {
+  if (value == null || value === "") return false;
+  if (typeof value === "object") return Boolean(value.id ?? value.driver_id ?? value.uid);
+  const s = String(value).trim();
+  if (!s || /[\u0600-\u06FF\s]/.test(s)) return false;
+  return /^\d+$/.test(s) || /^[A-Za-z0-9_-]{6,}$/.test(s);
+}
+
+function collectDriverIdsFromValue(value, into) {
+  if (value == null || value === "") return;
+  if (typeof value === "object" && !Array.isArray(value)) {
+    collectDriverIdsFromValue(
+      value.id ?? value.driver_id ?? value.user_id ?? value.uid ?? value.firebase_uid,
+      into,
+    );
+    return;
+  }
+  if (looksLikeDriverId(value)) into.add(String(value).trim());
+}
+
+function collectDriverIdsFromItem(item) {
+  const ids = new Set();
+  if (!item || typeof item !== "object") return ids;
+  const ch = parseApprovalChangesObject(item.changes);
+  for (const src of [item, ch, item.trip]) {
+    if (!src || typeof src !== "object" || Array.isArray(src)) continue;
+    collectDriverIdsFromValue(src.driver_id, ids);
+    collectDriverIdsFromValue(src.assigned_driver_id, ids);
+    collectDriverIdsFromValue(src.driverId, ids);
+    collectDriverIdsFromValue(src.driver, ids);
+  }
+  return ids;
+}
+
+async function loadDriverByAnyId(id) {
+  try {
+    const token = await getIdToken();
+    const headers = { Accept: "application/json" };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(`/api/drivers/${encodeURIComponent(id)}`, { headers });
+    if (res.ok) {
+      const json = await res.json().catch(() => ({}));
+      const d = json?.data ?? json?.driver ?? json;
+      if (d && typeof d === "object" && !Array.isArray(d)) return d;
+    }
+  } catch {
+    /* جرّب المسار المباشر */
+  }
+  try {
+    return await fetchDriverById(id);
+  } catch {
+    return null;
+  }
+}
+
+async function enrichDriverLookupsFromItems(items, lookups) {
+  if (!lookups) return;
+  if (!lookups.driversByKey) lookups.driversByKey = new Map();
+  const missing = new Set();
+  for (const item of Array.isArray(items) ? items : []) {
+    for (const id of collectDriverIdsFromItem(item)) {
+      if (!lookups.driversByKey.has(id)) missing.add(id);
+    }
+  }
+  if (!missing.size) return;
+  await Promise.all(
+    [...missing].map(async (id) => {
+      const d = await loadDriverByAnyId(id);
+      if (d && typeof d === "object") registerDriverLookup(lookups, d);
+    }),
+  );
+}
+
 function collectSalesIdsFromChanges(ch) {
   const ids = new Set();
   if (!ch || typeof ch !== "object" || Array.isArray(ch)) return ids;
@@ -545,17 +660,12 @@ export function buildApprovalLookups({ sales = [], drivers = [], banks = [], acc
     }
   }
 
-  const driversByKey = new Map();
+  const lookups = { driversByKey: new Map(), driverRecords: new Map() };
   for (const d of drivers) {
-    const name =
-      [d.name, d.last_name].filter(Boolean).join(" ").trim() ||
-      d.full_name ||
-      d.phone ||
-      "سائق";
-    for (const key of [d.id, d.user_id, d.firebase_uid, d.uid, d.driver_id]) {
-      if (key != null && key !== "") driversByKey.set(String(key), name);
-    }
+    registerDriverLookup(lookups, d);
   }
+  const driversByKey = lookups.driversByKey;
+  const driverRecords = lookups.driverRecords;
 
   const banksById = new Map();
   for (const b of banks) {
@@ -575,12 +685,14 @@ export function buildApprovalLookups({ sales = [], drivers = [], banks = [], acc
     registerSaleAccountMapping(saleToAccountName, accountsById, s);
   }
 
-  return { salesById, driversByKey, banksById, accountsById, saleToAccountName };
+  return { salesById, driversByKey, driverRecords, banksById, accountsById, saleToAccountName };
 }
 
 /** يكمّل أسماء الموظفين من /api/sales/{id} وأعضاء الأكونت + ربط sale→account */
 export async function enrichApprovalLookups(editList = [], lookups) {
-  if (!lookups?.salesById) return lookups;
+  if (!lookups) return lookups;
+  await enrichDriverLookupsFromItems(editList, lookups);
+  if (!lookups.salesById) return lookups;
   const { salesById, accountsById } = lookups;
   if (!lookups.saleToAccountName) lookups.saleToAccountName = new Map();
   const { saleToAccountName } = lookups;
@@ -727,7 +839,9 @@ export async function enrichApprovalLookups(editList = [], lookups) {
 
 /** يكمّل أسماء مقدّمي طلبات الدفعة من sale_id / sales_id وأكونتاتهم */
 export async function enrichPaymentRequestLookups(paymentList = [], lookups) {
-  if (!lookups?.salesById) return lookups;
+  if (!lookups) return lookups;
+  await enrichDriverLookupsFromItems(paymentList, lookups);
+  if (!lookups.salesById) return lookups;
   const { salesById, accountsById } = lookups;
   if (!lookups.saleToAccountName) lookups.saleToAccountName = new Map();
   const { saleToAccountName } = lookups;
@@ -850,10 +964,21 @@ export function formatApprovalChangeValue(key, value, lookups) {
   if (enumLabel != null) return String(enumLabel);
 
   if (k === "driver_id" || k === "driver" || k === "driver_name") {
-    const s = String(value);
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      const nestedName = driverDisplayName(value);
+      if (nestedName && !looksLikeDriverId(nestedName)) return nestedName;
+      return formatApprovalChangeValue(
+        "driver_id",
+        value.id ?? value.driver_id ?? value.uid ?? value.firebase_uid,
+        lookups,
+      );
+    }
+    const s = String(value).trim();
     const fromMap = lookups?.driversByKey?.get(s);
     if (fromMap) return fromMap;
+    if (/[\u0600-\u06FF\s]/.test(s)) return s;
     if (/^\d+$/.test(s)) return `سائق #${s}`;
+    if (/^[A-Za-z0-9_-]{6,}$/.test(s)) return "—";
     return s;
   }
 
@@ -1058,6 +1183,15 @@ export function buildApprovalChanges(item, lookups = null) {
           return null;
         }
         if (shouldSkipField(key, val)) return null;
+
+        if (
+          (keyLower === "driver_id" || keyLower === "driver")
+          && typeof ch.driver_name === "string"
+          && ch.driver_name.trim()
+          && !looksLikeDriverId(ch.driver_name)
+        ) {
+          return null;
+        }
 
         if (isNestedChangeValue(val)) {
           const pair = nestedChangePair(val);

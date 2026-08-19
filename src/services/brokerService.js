@@ -12,6 +12,9 @@ import {
   withApiActorFormData,
 } from "../lib/assignmentContext.js";
 import { trackedFetch } from "../lib/trackedApi.js";
+import { fetchSalesList, buildSalesNameByKey } from "./salesService.js";
+import { fetchPlatformAccounts } from "./platformAccountsService.js";
+import { buildPlatformAccountNameById } from "../lib/activityLogActor.js";
 
 const API_BASE = "/api";
 
@@ -30,13 +33,8 @@ export function generateBrokerCode() {
   return `MED-${n}#`;
 }
 
-<<<<<<< HEAD
 /** UI label ↔ API value (percentage | cash) */
 export function commissionTypeToForm(value) {
-=======
-/** UI label ↔ API value (percent | cash) */
-export function commissionTypeToApi(value) {
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   const v = String(value ?? "").trim().toLowerCase();
   if (
     v === "percent"
@@ -46,7 +44,6 @@ export function commissionTypeToApi(value) {
   ) {
     return "percent";
   }
-<<<<<<< HEAD
   return "cash";
 }
 
@@ -56,21 +53,6 @@ export function commissionTypeToApi(value) {
 
 export function commissionTypeFromApi(value) {
   return commissionTypeToForm(value) === "cash" ? "نقدي" : "نسبة مئوية";
-=======
-  if (v === "cash" || v.includes("نقدي") || v === "sr") {
-    return "cash";
-  }
-  return "cash";
-}
-
-export function commissionTypeFromApi(value) {
-  return commissionTypeToApi(value) === "cash" ? "نقدي" : "نسبة مئوية";
-}
-
-/** قيمة النموذج الداخلية للواجهة */
-export function commissionTypeToForm(value) {
-  return commissionTypeToApi(value);
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 }
 
 /** هاتف الواجهة (9 أرقام تبدأ بـ 5) → صيغة API 9665xxxxxxxx */
@@ -131,6 +113,12 @@ export function normalizeBroker(item) {
     account_number: item.account_number ?? item.bank_account_number ?? "",
     status: item.status ?? "active",
     notes: item.notes ?? "",
+    sales_id: item.sales_id ?? item.sale_id ?? item.created_by_id ?? null,
+    account_id: item.account_id ?? item.platform_account_id ?? item.account?.id ?? null,
+    sales_name: String(item.sales_name ?? item.sale_name ?? item.created_by_name ?? "").trim(),
+    account_name: String(
+      item.account_name ?? item.platform_account_name ?? item.account?.name ?? "",
+    ).trim(),
   };
 }
 
@@ -142,7 +130,6 @@ function appendFormData(fd, key, value) {
 /** يبني FormData حسب عقد الـ API */
 export function buildBrokerFormData(payload) {
   const fd = new FormData();
-<<<<<<< HEAD
   const name = String(payload.name ?? "").trim();
   appendFormData(fd, "name", name);
   appendFormData(fd, "code", String(payload.code ?? payload.broker_code ?? "").trim() || generateBrokerCode());
@@ -162,21 +149,6 @@ export function buildBrokerFormData(payload) {
   fd.append("bank_name", bankName);
   fd.append("account_number", accountNumber);
   fd.append("account_holder_name", accountHolder);
-=======
-  appendFormData(fd, "name", String(payload.name ?? "").trim());
-  appendFormData(fd, "code", String(payload.code ?? payload.broker_code ?? "").trim() || generateBrokerCode());
-  appendFormData(fd, "phone", brokerPhoneToApi(payload.phone));
-  appendFormData(fd, "national_id", String(payload.national_id ?? payload.identity_number ?? "").trim());
-  appendFormData(fd, "commission_type", commissionTypeToApi(payload.commission_type));
-  appendFormData(fd, "commission", Number(payload.commission) || 0);
-  appendFormData(fd, "bank_name", String(payload.bank_name ?? "").trim());
-  appendFormData(fd, "account_number", String(payload.account_number ?? "").trim());
-  appendFormData(
-    fd,
-    "account_holder_name",
-    String(payload.account_holder_name ?? payload.account_owner ?? "").trim(),
-  );
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
   const image = payload.national_id_image ?? payload.photo;
   if (image instanceof File) {
@@ -272,16 +244,271 @@ function mergeBrokerTripDates(row, meta) {
   };
 }
 
+function parseCanWithdrawBlocks(json) {
+  return Array.isArray(json?.data) ? json.data : asList(json);
+}
+
+/** GET /api/brokers/can-withdraw — وسطاء لديهم سحب متاح */
+export async function fetchBrokersCanWithdraw(signal) {
+  const res = await fetch(`${API_BASE}/brokers/can-withdraw`, {
+    headers: await authJsonHeaders(),
+    signal,
+  });
+  if (!res.ok) throw new Error(`فشل تحميل سحوبات الوسطاء (${res.status})`);
+  const json = await res.json().catch(() => ({}));
+  return parseCanWithdrawBlocks(json);
+}
+
+/** GET /api/approved-broker-withdraws — سحوبات اتوافق عليها (تتشال من الدروب ليست) */
+export async function fetchApprovedBrokerWithdraws(signal) {
+  const res = await fetch(`${API_BASE}/approved-broker-withdraws`, {
+    headers: await authJsonHeaders(),
+    signal,
+  });
+  if (!res.ok) throw new Error(`فشل تحميل السحوبات المعتمدة (${res.status})`);
+  const json = await res.json().catch(() => ({}));
+  return Array.isArray(json?.data) ? json.data : asList(json);
+}
+
+function withdrawPairKey(brokerId, tripId) {
+  if (brokerId == null || brokerId === "" || tripId == null || tripId === "") return "";
+  return `${String(brokerId)}:${String(tripId)}`;
+}
+
+function pickBrokerActorIds(broker, trip = {}, block = {}) {
+  const sales_id =
+    broker?.sales_id
+    ?? trip?.sales_id
+    ?? trip?.sale_id
+    ?? block?.sales_id
+    ?? block?.sale_id
+    ?? null;
+  const account_id =
+    broker?.account_id
+    ?? trip?.account_id
+    ?? block?.account_id
+    ?? null;
+  return {
+    salesId: sales_id != null && sales_id !== "" ? String(sales_id) : "",
+    accountId: account_id != null && account_id !== "" ? String(account_id) : "",
+    salesName: String(
+      broker?.sales_name ?? trip?.sales_name ?? block?.sales_name ?? "",
+    ).trim(),
+    accountName: String(
+      broker?.account_name ?? trip?.account_name ?? block?.account_name ?? "",
+    ).trim(),
+  };
+}
+
+function pickPositiveMoney(...vals) {
+  for (const v of vals) {
+    if (v == null || v === "") continue;
+    const n = Number(v);
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  return 0;
+}
+
+function withdrawAmountFromEditRow(row, mapped) {
+  const ch = mapped?.changes && typeof mapped.changes === "object" ? mapped.changes : {};
+  const trip = mapped?.trip ?? row?.trip ?? {};
+  return pickPositiveMoney(
+    ch.amount,
+    ch.broker_commission,
+    ch.commission,
+    row?.amount,
+    row?.broker_commission,
+    trip.broker_commission,
+    trip.commission_amount,
+  );
+}
+
+function flattenCanWithdrawRows(blocks) {
+  const rows = [];
+  for (const block of Array.isArray(blocks) ? blocks : []) {
+    const broker = normalizeBroker(block?.broker ?? block ?? {});
+    const trips = Array.isArray(block?.trips) ? block.trips : [];
+    if (!broker?.id) continue;
+    if (!trips.length) continue;
+    for (const rawTrip of trips) {
+      const nested =
+        rawTrip?.trip && typeof rawTrip.trip === "object" && !Array.isArray(rawTrip.trip)
+          ? rawTrip.trip
+          : {};
+      const mergedTrip = { ...nested, ...rawTrip };
+      const trip = normalizeBrokerTripRow(mergedTrip);
+      if (trip?.id == null || trip.id === "") continue;
+      const actor = pickBrokerActorIds(broker, mergedTrip, block);
+      const requestId =
+        mergedTrip.request_id
+        ?? mergedTrip.trip_edit_request_id
+        ?? nested.request_id
+        ?? block.request_id
+        ?? block.trip_edit_request_id
+        ?? null;
+      rows.push({
+        broker,
+        brokerId: broker.id,
+        trip,
+        tripId: trip.id,
+        tripEditRequestId: requestId,
+        amount: pickPositiveMoney(
+          mergedTrip.broker_commission,
+          mergedTrip.commission_amount,
+          nested.broker_commission,
+          nested.commission_amount,
+          mergedTrip.withdraw_amount,
+          mergedTrip.payable_commission,
+          trip.broker_commission,
+          trip.commission_amount,
+        ),
+        isPaid: false,
+        salesId: actor.salesId,
+        accountId: actor.accountId,
+        salesName: actor.salesName,
+        accountName: actor.accountName,
+      });
+    }
+  }
+  return rows;
+}
+
+function approvedWithdrawExcludeKeys(list) {
+  const keys = new Set();
+  for (const row of Array.isArray(list) ? list : []) {
+    const brokerId = row?.broker?.id ?? row?.broker_id;
+    const tripId = row?.trip?.id ?? row?.trip_id;
+    const key = withdrawPairKey(brokerId, tripId);
+    if (key) keys.add(key);
+  }
+  return keys;
+}
+
+function collectBrokerWithdrawRequestMeta(editRows) {
+  const requestByPair = new Map();
+  const amountByPair = new Map();
+  const actorByPair = new Map();
+  for (const row of Array.isArray(editRows) ? editRows : []) {
+    if (String(row.request_type ?? "").toLowerCase() !== "broker_withdraw") continue;
+    const mapped = rowToMapPayload(row);
+    const key = withdrawPairKey(
+      mapped.broker_id ?? mapped.broker?.id,
+      mapped.trip_id ?? mapped.trip?.id,
+    );
+    if (!key) continue;
+    const reqId = mapped.id ?? mapped.request_id;
+    if (reqId) requestByPair.set(key, reqId);
+    const amt = withdrawAmountFromEditRow(row, mapped);
+    if (amt > 0) amountByPair.set(key, amt);
+    const actor = pickBrokerActorIds(mapped.broker ?? {}, mapped.trip ?? {}, row);
+    if (actor.salesId || actor.accountId || actor.salesName || actor.accountName) {
+      actorByPair.set(key, actor);
+    }
+  }
+  return { requestByPair, amountByPair, actorByPair };
+}
+
+function applyBrokerWithdrawRequestMeta(rows, meta) {
+  return (Array.isArray(rows) ? rows : []).map((r) => {
+    const key = withdrawPairKey(r.brokerId, r.tripId);
+    const actor = meta.actorByPair.get(key) || {};
+    return {
+      ...r,
+      tripEditRequestId: r.tripEditRequestId || meta.requestByPair.get(key) || null,
+      amount: pickPositiveMoney(meta.amountByPair.get(key), r.amount),
+      salesId: r.salesId || actor.salesId || "",
+      accountId: r.accountId || actor.accountId || "",
+      salesName: r.salesName || actor.salesName || "",
+      accountName: r.accountName || actor.accountName || "",
+    };
+  });
+}
+
+async function fillMissingBrokerCommissionFromTripLists(rows, signal) {
+  const needFetch = (Array.isArray(rows) ? rows : []).filter(
+    (r) =>
+      r.brokerId
+      && r.tripId
+      && (!(Number(r.amount) > 0) || !r.salesId || !r.salesName),
+  );
+  if (!needFetch.length) return rows;
+  const brokerIds = [...new Set(needFetch.map((r) => String(r.brokerId)))];
+  const byPair = new Map();
+  await Promise.all(
+    brokerIds.map(async (bid) => {
+      try {
+        const res = await fetch(`${API_BASE}/brokers/${encodeURIComponent(bid)}/trips`, {
+          headers: await authJsonHeaders(),
+          signal,
+        });
+        if (!res.ok) return;
+        const json = await res.json().catch(() => ({}));
+        const list = Array.isArray(json?.data) ? json.data : asList(json);
+        for (const t of list) {
+          const nested = t?.trip && typeof t.trip === "object" ? t.trip : {};
+          const merged = { ...nested, ...t };
+          const tripId = merged.id ?? merged.trip_id;
+          if (!tripId) continue;
+          const key = withdrawPairKey(bid, tripId);
+          if (!key) continue;
+          const actor = pickBrokerActorIds({}, merged, t);
+          byPair.set(key, {
+            amount: pickPositiveMoney(
+              merged.broker_commission,
+              merged.commission_amount,
+              nested.broker_commission,
+              nested.commission_amount,
+            ),
+            salesId: actor.salesId,
+            accountId: actor.accountId,
+            salesName: actor.salesName,
+            accountName: actor.accountName,
+          });
+        }
+      } catch (e) {
+        if (e?.name === "AbortError") throw e;
+      }
+    }),
+  );
+  if (!byPair.size) return rows;
+  return rows.map((r) => {
+    const extra = byPair.get(withdrawPairKey(r.brokerId, r.tripId));
+    if (!extra) return r;
+    return {
+      ...r,
+      amount: pickPositiveMoney(r.amount, extra.amount),
+      salesId: r.salesId || extra.salesId || "",
+      accountId: r.accountId || extra.accountId || "",
+      salesName: r.salesName || extra.salesName || "",
+      accountName: r.accountName || extra.accountName || "",
+    };
+  });
+}
+
+async function resolveBrokerWithdrawActorNames(rows) {
+  const needLookup = (Array.isArray(rows) ? rows : []).some(
+    (r) => (!r.salesName && r.salesId) || (!r.accountName && r.accountId),
+  );
+  if (!needLookup) return rows;
+
+  const [salesList, accounts] = await Promise.all([
+    fetchSalesList({ withAccounts: false }).catch(() => []),
+    fetchPlatformAccounts({ all: true }).catch(() => []),
+  ]);
+  const salesByKey = buildSalesNameByKey(salesList);
+  const accountsById = buildPlatformAccountNameById(accounts);
+
+  return rows.map((r) => ({
+    ...r,
+    salesName: r.salesName || (r.salesId ? salesByKey.get(String(r.salesId)) : "") || "",
+    accountName: r.accountName || (r.accountId ? accountsById.get(String(r.accountId)) : "") || "",
+  }));
+}
+
 /** تواريخ الرحلة من can-withdraw (قائمة trips لا تُرجع created_at / trip_date) */
 async function fetchBrokerTripDateMeta(brokerId, signal) {
   try {
-    const res = await fetch(`${API_BASE}/brokers/can-withdraw`, {
-      headers: await authJsonHeaders(),
-      signal,
-    });
-    if (!res.ok) return new Map();
-    const json = await res.json();
-    const blocks = Array.isArray(json?.data) ? json.data : asList(json);
+    const blocks = await fetchBrokersCanWithdraw(signal);
     const block = blocks.find((b) => String(b.broker?.id) === String(brokerId));
     const brokerCreated = block?.broker?.created_at ?? block?.broker?.createdAt ?? null;
     const trips = block?.trips ?? [];
@@ -354,15 +581,39 @@ export async function fetchBrokerTrips(id, signal) {
   return enrichBrokerTripsMissingDates(rows, signal);
 }
 
-/** POST /api/broker-withdraw-request */
-export async function submitBrokerWithdrawRequest({ trip_id, broker_id }) {
+/** POST /api/broker-withdraw-request — بعد انتهاء مدة السحب */
+export async function submitBrokerWithdrawRequest({
+  trip_id,
+  broker_id,
+  amount,
+  broker_commission,
+} = {}) {
+  const tracking = await fetchTrackingActor();
+  if (!tracking.sales_id) {
+    throw new Error("لا يمكن تحديد الموظف — سجّل الدخول مرة أخرى");
+  }
+  if (!tracking.account_id) {
+    throw new Error("لا يمكن تحديد الأكونت — سجّل الدخول مرة أخرى");
+  }
+
+  const commission = amount ?? broker_commission;
+  const payload = {
+    trip_id: Number(trip_id) || trip_id,
+    broker_id: Number(broker_id) || broker_id,
+    sales_id: tracking.sales_id,
+    sale_id: tracking.sale_id,
+    account_id: String(tracking.account_id),
+  };
+  if (commission != null && commission !== "") {
+    const n = Number(commission);
+    payload.amount = Number.isFinite(n) ? n : commission;
+    payload.broker_commission = payload.amount;
+  }
+
   const res = await trackedFetch(`${API_BASE}/broker-withdraw-request`, {
     method: "POST",
     headers: await authJsonHeaders(true),
-    body: JSON.stringify({
-      trip_id: Number(trip_id) || trip_id,
-      broker_id: Number(broker_id) || broker_id,
-    }),
+    body: JSON.stringify(payload),
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -645,19 +896,14 @@ export async function approveTripEditRequest(id, {
   return json;
 }
 
-/** POST /api/trip-edit-reject/{id} */
-export async function rejectTripEditRequest(id, { reason } = {}) {
-  const headers = await authJsonHeaders();
-  const init = { method: "POST", headers };
-  const note = String(reason ?? "").trim();
-  if (note) {
-    const fd = new FormData();
-    fd.append("reason", note);
-    fd.append("notes", note);
-    init.body = await withApiActorFormData(fd);
-  }
-
-  const res = await trackedFetch(`${API_BASE}/trip-edit-reject/${encodeURIComponent(id)}`, init);
+/** POST /api/trip-edit-reject/{id} — JSON: { notes } */
+export async function rejectTripEditRequest(id, { notes, reason } = {}) {
+  const note = String(notes ?? reason ?? "").trim();
+  const res = await trackedFetch(`${API_BASE}/trip-edit-reject/${encodeURIComponent(id)}`, {
+    method: "POST",
+    headers: await authJsonHeaders(true),
+    body: JSON.stringify(note ? { notes: note } : {}),
+  });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(parseApproveError(json, res.status));
@@ -763,20 +1009,31 @@ function rowToMapPayload(row) {
     trip: row.trip,
     changes: ch,
     is_paid: row.is_paid,
-    sales_name: row.sales_name,
+    sales_id: row.sales_id ?? row.sale_id ?? ch.sales_id ?? ch.sale_id,
+    account_id: row.account_id ?? ch.account_id,
+    sales_name: row.sales_name ?? ch.sales_name,
+    account_name: row.account_name ?? ch.account_name,
   };
 }
 
-/** وسطاء بسحب معتمد ولم تُسدَّد بعد (is_paid=0) — للقائمة في إضافة دفعة */
+/** وسطاء بسحب متاح ولم يُعتمدوا بعد — للقائمة في إضافة دفعة */
 export async function fetchApprovedBrokerWithdrawals(signal) {
   try {
-    const list = await fetchApprovedTripEditRequestsList(signal);
-    const rows = list.filter((row) => {
-      if (String(row.request_type ?? "").toLowerCase() !== "broker_withdraw") return false;
-      if (!isUnpaidEditRequest(row)) return false;
-      return isApprovedEditRequest(row);
-    });
-    return mapApprovedBrokerWithdrawRows(rows.map(rowToMapPayload));
+    const [canWithdraw, approved, pending, unpaidApproved] = await Promise.all([
+      fetchBrokersCanWithdraw(signal).catch(() => []),
+      fetchApprovedBrokerWithdraws(signal).catch(() => []),
+      fetchPendingTripEditRequests(signal).catch(() => []),
+      fetchApprovedTripEditRequestsList(signal).catch(() => []),
+    ]);
+
+    const excluded = approvedWithdrawExcludeKeys(approved);
+    let rows = flattenCanWithdrawRows(canWithdraw).filter(
+      (r) => !excluded.has(withdrawPairKey(r.brokerId, r.tripId)),
+    );
+    const meta = collectBrokerWithdrawRequestMeta([...pending, ...unpaidApproved]);
+    rows = applyBrokerWithdrawRequestMeta(rows, meta);
+    rows = await fillMissingBrokerCommissionFromTripLists(rows, signal);
+    return resolveBrokerWithdrawActorNames(rows);
   } catch {
     return [];
   }
@@ -784,18 +1041,24 @@ export async function fetchApprovedBrokerWithdrawals(signal) {
 
 /** جلب طلبات الوسيط والاسترداد غير المدفوعة دفعة واحدة */
 export async function fetchUnpaidApprovedPaymentRequests(signal) {
-  const [list, driverRefunds] = await Promise.all([
+  const [canWithdraw, approved, list, driverRefunds] = await Promise.all([
+    fetchBrokersCanWithdraw(signal).catch(() => []),
+    fetchApprovedBrokerWithdraws(signal).catch(() => []),
     fetchApprovedTripEditRequestsList(signal).catch(() => []),
     fetchApprovedAnotherDriverRefunds(signal),
   ]);
 
   const unpaidApproved = list.filter((row) => isUnpaidEditRequest(row) && isApprovedEditRequest(row));
+  const pending = await fetchPendingTripEditRequests(signal).catch(() => []);
 
-  const brokerWithdrawals = mapApprovedBrokerWithdrawRows(
-    unpaidApproved
-      .filter((row) => String(row.request_type ?? "").toLowerCase() === "broker_withdraw")
-      .map(rowToMapPayload),
+  const excluded = approvedWithdrawExcludeKeys(approved);
+  let brokerWithdrawals = flattenCanWithdrawRows(canWithdraw).filter(
+    (r) => !excluded.has(withdrawPairKey(r.brokerId, r.tripId)),
   );
+  const meta = collectBrokerWithdrawRequestMeta([...pending, ...unpaidApproved]);
+  brokerWithdrawals = applyBrokerWithdrawRequestMeta(brokerWithdrawals, meta);
+  brokerWithdrawals = await fillMissingBrokerCommissionFromTripLists(brokerWithdrawals, signal);
+  brokerWithdrawals = await resolveBrokerWithdrawActorNames(brokerWithdrawals);
 
   const refundById = new Map();
 
@@ -871,6 +1134,12 @@ function mapApprovedBrokerWithdrawRows(list) {
   }).filter((r) => r.brokerId && r.tripId && r.tripEditRequestId && !r.isPaid);
 }
 
+function realTripEditRequestId(value) {
+  const s = String(value ?? "").trim();
+  if (!s || s.startsWith("bw-")) return "";
+  return s;
+}
+
 function formatPaymentRecipientLabel(displayName, amount) {
   const who = String(displayName ?? "").trim() || "—";
   const n = Number(amount);
@@ -878,23 +1147,36 @@ function formatPaymentRecipientLabel(displayName, amount) {
   return amt ? `${who} — ${amt}` : who;
 }
 
-/** كل سحوبات الوسطاء المعتمدة وغير المدفوعة — بدون فلترة بالرحلة */
+/** كل سحوبات الوسطاء المتاحة — بدون اللي اتوافق عليها */
 export function listApprovedBrokerRecipients(rows) {
   return (Array.isArray(rows) ? rows : []).map((r) => {
     const brokerLabel =
       [r.broker?.name, r.broker?.last_name].filter(Boolean).join(" ").trim()
       || r.broker?.name?.trim()
       || `وسيط #${r.brokerId}`;
+    const salesBit = `سيلز: ${r.salesName || "—"}`;
+    const accountBit = `الأكونت: ${r.accountName || "—"}`;
+    const commissionBit = `العمولة: ${
+      Number.isFinite(Number(r.amount))
+        ? `${Number(r.amount).toLocaleString("ar-SA")} ر.س`
+        : "—"
+    }`;
+    const name = `${brokerLabel} — ${commissionBit} — ${salesBit} — ${accountBit}`;
+    const optionId = r.tripEditRequestId || `bw-${r.brokerId}-${r.tripId}`;
     return {
-      id: r.tripEditRequestId,
-      trip_edit_request_id: r.tripEditRequestId,
+      id: optionId,
+      trip_edit_request_id: realTripEditRequestId(r.tripEditRequestId),
       broker_id: r.brokerId,
-      name: formatPaymentRecipientLabel(brokerLabel, r.amount),
+      name,
       last_name: "",
       phone: r.broker?.phone ?? "",
       broker_code: r.broker?.broker_code ?? "",
       withdraw_amount: r.amount,
       trip_id: r.tripId,
+      sales_id: r.salesId || "",
+      account_id: r.accountId || "",
+      sales_name: r.salesName || "",
+      account_name: r.accountName || "",
     };
   });
 }
@@ -942,7 +1224,7 @@ export async function createBroker(payload) {
   const body = await withApiActorFormData(buildBrokerFormData(payload));
   const res = await fetch(`${API_BASE}/brokers`, {
     method: "POST",
-    headers: { Accept: "application/json" },
+    headers: await authJsonHeaders(),
     body,
   });
   return parseBrokerResponse(res);
@@ -954,7 +1236,7 @@ export async function updateBroker(id, payload) {
   const body = await withApiActorFormData(buildBrokerFormData(payload));
   const res = await fetch(`${API_BASE}/brokers/${id}`, {
     method: "POST",
-    headers: { Accept: "application/json" },
+    headers: await authJsonHeaders(),
     body,
   });
   return parseBrokerResponse(res);
@@ -965,7 +1247,7 @@ export async function deleteBroker(id) {
   if (id == null || id === "") throw new Error("معرّف الوسيط غير متوفر");
   const res = await trackedFetch(`${API_BASE}/brokers/${id}`, {
     method: "DELETE",
-    headers: { Accept: "application/json" },
+    headers: await authJsonHeaders(),
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {

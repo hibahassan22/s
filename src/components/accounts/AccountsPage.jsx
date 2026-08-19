@@ -7,13 +7,8 @@ import {
   fetchMonthlyReport,
   buildEmployeeFinance,
 } from "../../services/accountsService";
-<<<<<<< HEAD
 import { fetchAccountsPaymentsList, normalizeApprovedPayment, normalizeTripPayment, resolveDriverIdForTrip } from "../../services/paymentRequestService.js";
 import { fetchAccountsRefundsList } from "../../services/refundService";
-=======
-import { fetchApprovedPayments, normalizeApprovedPayment, resolveDriverIdForTrip } from "../../services/paymentRequestService.js";
-import { fetchMergedApprovedRefunds } from "../../services/refundService";
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 import { fetchAllDrivers } from "../../services/driverSaleChatService.js";
 import { fetchBanks } from "../../services/bankService.js";
 import { fetchSalesList } from "../../services/salesService.js";
@@ -31,11 +26,7 @@ import {
   syncAccountMetaFromSales,
 } from "../../services/accountRegistryService.js";
 import { salesRecordToUser } from "../../services/salesService.js";
-<<<<<<< HEAD
 import { PaymentDetailLine, RequestSubmitterLine } from "../../lib/paymentRequestDisplay.jsx";
-=======
-import { PaymentDetailLine } from "../../lib/paymentRequestDisplay.jsx";
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
 const BASE = "https://drivo1.elmoroj.com/api";
 
@@ -128,7 +119,6 @@ function TabBar({ active, onChange }) {
   );
 }
 
-<<<<<<< HEAD
 function PaymentCard({ p, onOpenDriver, onOpenTrip, onOpenEmployee }) {
   const [showProof, setShowProof] = useState(false);
 
@@ -156,31 +146,18 @@ function PaymentCard({ p, onOpenDriver, onOpenTrip, onOpenEmployee }) {
     if (row.label === "المسار" && p.tripId) return () => onOpenTrip?.(p.tripId);
     return undefined;
   };
-=======
-function PaymentCard({ p, onOpenDriver, onOpenTrip }) {
-  const [showProof, setShowProof] = useState(false);
-
-  const detailRows = p.detailRows?.length
-    ? p.detailRows
-    : [];
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
   return (
     <div className="bg-white border border-gray-100 rounded-2xl p-4" dir="rtl">
       <div className="flex flex-col sm:flex-row sm:items-start gap-4">
         <div className="flex-1 text-right space-y-3 min-w-0">
           <div className="flex flex-wrap items-center justify-start gap-2">
-<<<<<<< HEAD
             <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
               String(p.status).toLowerCase() === "approved"
                 ? "bg-green-100 text-green-600"
                 : "bg-amber-100 text-[#9C6402]"
             }`}>
               {String(p.status).toLowerCase() === "approved" ? "معتمدة" : "مسجّلة"}
-=======
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-green-100 text-green-600">
-              معتمدة
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
             </span>
             <span className="text-xs text-gray-400">#{p.id}</span>
             {p.createdAt && (
@@ -201,7 +178,6 @@ function PaymentCard({ p, onOpenDriver, onOpenTrip }) {
                 رحلة #{p.tripId}
               </button>
             )}
-<<<<<<< HEAD
             {routeLabel ? (
               p.tripId ? (
                 <button
@@ -218,8 +194,6 @@ function PaymentCard({ p, onOpenDriver, onOpenTrip }) {
             {p.tripStartDate ? (
               <span className="text-xs text-gray-500">بداية {fmtDate(p.tripStartDate)}</span>
             ) : null}
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
             <span className="text-gray-500">السائق:</span>
             {p.driverId ? (
               <button
@@ -232,7 +206,6 @@ function PaymentCard({ p, onOpenDriver, onOpenTrip }) {
             ) : (
               <span className="font-bold text-gray-800">{p.driverName}</span>
             )}
-<<<<<<< HEAD
             {p.createdByName ? (
               <>
                 <span className="text-gray-400">·</span>
@@ -250,8 +223,6 @@ function PaymentCard({ p, onOpenDriver, onOpenTrip }) {
                 )}
               </>
             ) : null}
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
           </div>
 
           <p className="text-base font-extrabold text-gray-900 text-right">
@@ -266,22 +237,17 @@ function PaymentCard({ p, onOpenDriver, onOpenTrip }) {
                 highlight
               />
               {detailRows.map((row) => (
-<<<<<<< HEAD
                 <PaymentDetailLine
                   key={`${p.id}-${row.label}`}
                   label={row.label}
                   value={row.value}
                   onClick={rowOnClick(row)}
                 />
-=======
-                <PaymentDetailLine key={`${p.id}-${row.label}`} label={row.label} value={row.value} />
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
               ))}
             </div>
           ) : (
             <div className="bg-[#faf9f6] border border-gray-100 rounded-xl p-3.5 space-y-1 text-right">
               <PaymentDetailLine label="المبلغ المدفوع" value={`${fmtMoney(p.amount)} ر.س`} highlight />
-<<<<<<< HEAD
               <PaymentDetailLine
                 label="السائق"
                 value={p.driverName}
@@ -296,8 +262,6 @@ function PaymentCard({ p, onOpenDriver, onOpenTrip }) {
                 label="تاريخ بداية الرحلة"
                 value={p.tripStartDate ? fmtDate(p.tripStartDate) : null}
               />
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
               <PaymentDetailLine label="تاريخ الدفع" value={p.paymentDate ? fmtDate(p.paymentDate) : null} />
               <PaymentDetailLine
                 label="طريقة التحويل"
@@ -306,15 +270,11 @@ function PaymentCard({ p, onOpenDriver, onOpenTrip }) {
               <PaymentDetailLine label="من حساب" value={p.fromAccount} />
               <PaymentDetailLine label="إلى حساب" value={p.toAccount} />
               <PaymentDetailLine label="البنك" value={p.bankName} />
-<<<<<<< HEAD
               <PaymentDetailLine
                 label="من قام بتسجيل الدفعة"
                 value={p.createdByName}
                 onClick={p.createdById ? () => onOpenEmployee?.(p.createdById) : undefined}
               />
-=======
-              <PaymentDetailLine label="من قام بتسجيل الدفعة" value={p.createdByName} />
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
               <PaymentDetailLine label="من وافق على الدفعة" value={p.approvedByName} />
             </div>
           )}
@@ -360,17 +320,10 @@ function PaymentCard({ p, onOpenDriver, onOpenTrip }) {
   );
 }
 
-<<<<<<< HEAD
 function PaymentsTab({ payments, loading, onOpenDriver, onOpenTrip, onOpenEmployee, emptyText }) {
   if (loading) return <LoadingBlock />;
   if (!payments.length) {
     return <EmptyBlock text={emptyText || "لا توجد دفعات حالياً"} />;
-=======
-function PaymentsTab({ payments, loading, onOpenDriver, onOpenTrip, emptyText }) {
-  if (loading) return <LoadingBlock />;
-  if (!payments.length) {
-    return <EmptyBlock text={emptyText || "لا توجد دفعات معتمدة حالياً"} />;
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   }
 
   return (
@@ -381,10 +334,7 @@ function PaymentsTab({ payments, loading, onOpenDriver, onOpenTrip, emptyText })
           p={p}
           onOpenDriver={onOpenDriver}
           onOpenTrip={onOpenTrip}
-<<<<<<< HEAD
           onOpenEmployee={onOpenEmployee}
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
         />
       ))}
     </div>
@@ -484,7 +434,6 @@ function AccountsTab({ accounts, loading }) {
   );
 }
 
-<<<<<<< HEAD
 function RefundCard({ r, onOpenDriver, onOpenTrip }) {
   const [showImages, setShowImages] = useState(false);
   const images = r.images?.length ? r.images : (r.transferImage ? [r.transferImage] : []);
@@ -625,9 +574,6 @@ function RefundCard({ r, onOpenDriver, onOpenTrip }) {
 }
 
 function RefundsTab({ refunds, loading, onRefresh, onOpenDriver, onOpenTrip }) {
-=======
-function RefundsTab({ refunds, loading, onRefresh }) {
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   const [modal, setModal] = useState(null);
 
   if (loading) return <LoadingBlock />;
@@ -635,7 +581,6 @@ function RefundsTab({ refunds, loading, onRefresh }) {
   return (
     <>
       {!refunds.length ? (
-<<<<<<< HEAD
         <EmptyBlock text="لا توجد طلبات استرداد" />
       ) : (
       <div className="space-y-3">
@@ -647,60 +592,6 @@ function RefundsTab({ refunds, loading, onRefresh }) {
             onOpenTrip={onOpenTrip}
           />
         ))}
-=======
-        <EmptyBlock text="لا توجد طلبات استرداد معلقة" />
-      ) : (
-      <div className="space-y-3">
-        {refunds.map((r) => {
-          const status = String(r.status ?? "pending").toLowerCase();
-          const pending = status === "pending" || status === "معلق" || status === "بانتظار";
-          const approved = status === "موافق" || status === "approved";
-          const tripLabel =
-            r.tripId != null || r.trip_id != null
-              ? `رحلة #${r.tripId ?? r.trip_id}`
-              : `استرداد رصيد — ${r.driverName ?? "سائق"}`;
-          return (
-            <div
-              key={r.id ?? r.request_id ?? `${r.tripId}-${r.driverId}`}
-              className="bg-white border border-gray-100 rounded-2xl p-4 text-right space-y-2"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                    pending
-                      ? "bg-amber-100 text-amber-700"
-                      : approved
-                        ? "bg-green-100 text-green-700"
-                        : "bg-gray-100 text-gray-600"
-                  }`}
-                >
-                  {pending ? "معلق" : approved ? "معتمد" : "تمت المعالجة"}
-                </span>
-                <p className="text-sm font-bold text-gray-800">{tripLabel}</p>
-              </div>
-              {r.driverName && (
-                <p className="text-xs text-gray-600">
-                  السائق: {r.driverName}
-                  {r.request_id != null ? ` — طلب #${r.request_id}` : ""}
-                </p>
-              )}
-              <p className="text-xs text-gray-500">{r.refund_reason ?? r.reason ?? "—"}</p>
-              <p className="text-sm font-semibold text-gray-800">
-                {fmtMoney(r.proposed_refund_amount ?? r.proposedAmount)} ر.س
-              </p>
-              {pending && r.tripId != null && (
-                <button
-                  type="button"
-                  onClick={() => setModal(r)}
-                  className="w-full mt-1 py-2 rounded-xl bg-[#c9a84c] hover:bg-[#b8973d] text-white text-sm font-medium"
-                >
-                  معالجة طلب الاسترداد
-                </button>
-              )}
-            </div>
-          );
-        })}
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
       </div>
       )}
       <RefundHandleModal
@@ -856,54 +747,35 @@ export default function AccountsPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-<<<<<<< HEAD
       const [sum, report, paymentsData, driversList, banksList, salesList, accountsList] =
         await Promise.all([
         fetchAccountsSummary(),
         fetchMonthlyReport().catch(() => null),
         fetchAccountsPaymentsList().catch(() => []),
-=======
-      const [sum, report, refundsData, paymentsData, driversList, banksList, salesList, accountsList] =
-        await Promise.all([
-        fetchAccountsSummary(),
-        fetchMonthlyReport().catch(() => null),
-        fetchMergedApprovedRefunds().catch(() => []),
-        fetchApprovedPayments().catch(() => []),
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
         fetchAllDrivers().catch(() => []),
         fetchBanks().catch(() => []),
         fetchSalesList().catch(() => []),
         fetchPlatformAccounts().catch(() => []),
       ]);
       const paymentsRaw = Array.isArray(paymentsData) ? paymentsData : [];
-      const lookups = {
-        ...buildApprovalLookups({
-          sales: salesList,
-          drivers: driversList,
-          banks: banksList,
-          accounts: accountsList,
-        }),
-        driverRecords: new Map((driversList ?? []).map((d) => [String(d.id), d])),
-      };
+      const lookups = buildApprovalLookups({
+        sales: salesList,
+        drivers: driversList,
+        banks: banksList,
+        accounts: accountsList,
+      });
       await enrichPaymentRequestLookups(paymentsRaw, lookups);
-<<<<<<< HEAD
       const refundsData = await fetchAccountsRefundsList(lookups).catch(() => []);
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
       setSummary(sum);
       setMonthlyReport(report);
       setRefunds(refundsData);
       const normalizedPayments = await Promise.all(
         paymentsRaw.map(async (item) => {
-<<<<<<< HEAD
           const hasTripPaymentShape = item?.trip != null || item?.paid_amount != null;
           let p = hasTripPaymentShape
             ? normalizeTripPayment(item, lookups)
             : normalizeApprovedPayment(item, lookups);
-=======
-          let p = normalizeApprovedPayment(item, lookups);
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
           if (!p.driverId && p.tripId) {
             const did = await resolveDriverIdForTrip(p.tripId, item).catch(() => null);
             if (did) {
@@ -1038,15 +910,11 @@ export default function AccountsPage() {
     ...(a.members ?? []).flatMap((m) => [m.fullName, m.name, m.email, m.phone]),
   ]);
   const filteredRefunds = filterByGlobalSearch(refunds, searchQuery, (r) => [
-<<<<<<< HEAD
     r.tripId, r.trip_id, r.request_id, r.id,
     r.driverName, r.driverPhone,
     r.refund_reason, r.reason, r.refundMethodLabel,
     r.submittedBy, r.submittedAccount,
     String(r.proposed_refund_amount ?? r.proposedAmount ?? ""),
-=======
-    r.tripId, r.trip_id, r.refund_reason, r.reason,
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   ]);
   const filteredExpenses = filterByGlobalSearch(summary?.expenses ?? [], searchQuery, (e) => [
     e.type, e.description,
@@ -1068,11 +936,7 @@ export default function AccountsPage() {
         "من حساب": p.fromAccount || "—",
         "إلى حساب": p.toAccount || "—",
         "ملاحظات": p.notes || "—",
-<<<<<<< HEAD
         "الحالة": p.status === "approved" ? "معتمدة" : "مسجّلة",
-=======
-        "الحالة": "معتمدة",
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
       }));
     } else if (activeTab === "employees") {
       filename = "الأكاونتات";
@@ -1091,7 +955,6 @@ export default function AccountsPage() {
       });
     } else if (activeTab === "refunds") {
       filename = "الاستردادات";
-<<<<<<< HEAD
       rows = filteredRefunds.map((r) => ({
         "رقم الطلب": r.request_id ?? r.id ?? "—",
         "رقم الرحلة": r.tripId ?? r.trip_id ?? "—",
@@ -1106,18 +969,6 @@ export default function AccountsPage() {
         "التاريخ": r.createdAt ? fmtDate(r.createdAt) : "—",
         "ملاحظات": r.reason ?? "—",
       }));
-=======
-      rows = filteredRefunds.map((r) => {
-        const status = String(r.status ?? "pending").toLowerCase();
-        const pending = status === "pending" || status === "معلق";
-        return {
-          "رقم الرحلة": r.tripId ?? r.trip_id ?? "—",
-          "المبلغ المقترح (ر.س)": r.proposed_refund_amount ?? r.proposedAmount ?? "—",
-          "السبب": r.refund_reason ?? r.reason ?? "—",
-          "الحالة": pending ? "معلق" : "تمت المعالجة",
-        };
-      });
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
     } else if (activeTab === "expenses") {
       filename = "المصروفات";
       rows = filteredExpenses.map((e) => ({
@@ -1234,10 +1085,7 @@ export default function AccountsPage() {
             loading={loading}
             onOpenDriver={(id) => navigate(`/drivers/${id}`)}
             onOpenTrip={(id) => navigate(`/trips/${id}`)}
-<<<<<<< HEAD
             onOpenEmployee={(id) => navigate(`/users?sale=${encodeURIComponent(id)}`)}
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
             emptyText={
               hasPaymentFilters
                 ? "لا توجد دفعات مطابقة للفلاتر"
@@ -1247,7 +1095,6 @@ export default function AccountsPage() {
         </div>
       )}
       {activeTab === "employees" && <AccountsTab accounts={filteredAccounts} loading={loading} />}
-<<<<<<< HEAD
       {activeTab === "refunds" && (
         <RefundsTab
           refunds={filteredRefunds}
@@ -1257,9 +1104,6 @@ export default function AccountsPage() {
           onOpenTrip={(id) => navigate(`/trips/${id}`)}
         />
       )}
-=======
-      {activeTab === "refunds" && <RefundsTab refunds={filteredRefunds} loading={loading} onRefresh={load} />}
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
       {activeTab === "expenses" && <ExpensesTab expenses={filteredExpenses} loading={loading} onRefresh={load} />}
     </div>
   );

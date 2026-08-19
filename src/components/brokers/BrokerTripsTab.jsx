@@ -230,6 +230,8 @@ export default function BrokerTripsTab({ broker }) {
       const json = await submitBrokerWithdrawRequest({
         trip_id: trip.id,
         broker_id: brokerId,
+        amount: amount,
+        broker_commission: amount,
       });
       setPendingTripIds((prev) => new Set(prev).add(tripKey));
       toast.success(json?.message || "تم إرسال طلب السحب لمركز الموافقات");

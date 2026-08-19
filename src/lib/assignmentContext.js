@@ -133,6 +133,17 @@ export function resolvePlatformAccountIdForCurrentUser(
   const pk = resolveCurrentSalesPk(salesList);
   if (pk) refs.add(pk);
 
+  const preferredId = sale.account_id != null && sale.account_id !== ""
+    ? String(sale.account_id)
+    : null;
+  if (preferredId) {
+    for (const acc of groupedAccounts) {
+      const apiId = groupedAccountApiId(acc);
+      if (apiId && String(apiId) === preferredId) return apiId;
+    }
+    return preferredId;
+  }
+
   for (const acc of groupedAccounts) {
     const apiId = groupedAccountApiId(acc);
     if (!apiId) continue;

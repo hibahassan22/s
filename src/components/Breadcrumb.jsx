@@ -6,10 +6,7 @@ const ROUTE_LABELS = {
   "/reviews":       { label: "المراجعات",         icon: "🔎" },
   "/conversations": { label: "المحادثات",         icon: "💬" },
   "/create-trip":   { label: "إنشاء رحلة",        icon: "➕" },
-<<<<<<< HEAD
   "/my-requests":   { label: "طلباتي",            icon: "📋" },
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   "/clients":       { label: "العملاء",             icon: "👥" },
   "/drivers":       { label: "السائقين",            icon: "🚗" },
   "/brokers":       { label: "إدارة الوسطاء",      icon: "🤝" },

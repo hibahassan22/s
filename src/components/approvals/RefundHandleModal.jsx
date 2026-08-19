@@ -1,11 +1,7 @@
 import { useEffect, useState } from "react";
 import { useToast } from "../../lib/toast";
 import AppModal, { ModalField, modalInputClass } from "../ui/AppModal";
-<<<<<<< HEAD
 import { REFUND_METHOD_API, REFUND_METHOD_OPTIONS, isWalletRefundMethod } from "../../lib/refundMethods.js";
-=======
-import { REFUND_METHOD_API, REFUND_METHOD_OPTIONS } from "../../lib/refundMethods.js";
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 import {
   handleTripRefund,
   processRefund,
@@ -44,10 +40,7 @@ export default function RefundHandleModal({ isOpen, onClose, refund, onSuccess }
   if (!refund) return null;
 
   const tripId = refund.tripId ?? refund.tripNumber ?? refund.trip_id;
-<<<<<<< HEAD
   const driverId = refund.driverId ?? refund.driver_id ?? refund.driver?.id;
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
   const submitAccept = async () => {
     const value = Number(amount);
@@ -60,10 +53,7 @@ export default function RefundHandleModal({ isOpen, onClose, refund, onSuccess }
     try {
       const json = await processRefund({
         tripId,
-<<<<<<< HEAD
         driverId,
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
         refundMethod: method,
         refundAmount: value,
         notes,
@@ -158,14 +148,11 @@ export default function RefundHandleModal({ isOpen, onClose, refund, onSuccess }
               </option>
             ))}
           </select>
-<<<<<<< HEAD
           {isWalletRefundMethod(method) && (
             <p className="text-xs text-emerald-700 text-right mt-1.5">
               بعد الموافقة يُضاف المبلغ إلى رصيد السائق
             </p>
           )}
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
         </ModalField>
 
         <ModalField label="مبلغ الاسترداد (ر.س)" required>

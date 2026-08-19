@@ -7,11 +7,7 @@ import {
   validatePhoneTenDigitsFiveStart,
 } from "../../lib/phoneValidation";
 import { fetchCities } from "../../services/cityService.js";
-<<<<<<< HEAD
 import NationalitySelect from "../ui/NationalitySelect.jsx";
-=======
-import { useNationalities } from "../../hooks/useNationalities.js";
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
 const EMPTY_FORM = { name: "", phone: "", address: "", gender: "", nationality: "" };
 
@@ -21,10 +17,6 @@ export default function AddClientModal({ isOpen, onClose, onSuccess }) {
   const [saving, setSaving] = useState(false);
   const [cities, setCities] = useState([]);
   const [citiesLoading, setCitiesLoading] = useState(false);
-<<<<<<< HEAD
-=======
-  const { names: nationalityOptions, loading: nationalitiesLoading } = useNationalities(isOpen);
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
   const phoneValidation = useMemo(
     () => validatePhoneTenDigitsFiveStart(formData.phone),
@@ -150,33 +142,12 @@ export default function AddClientModal({ isOpen, onClose, onSuccess }) {
           </select>
         </ModalField>
         <ModalField label="الجنسية">
-<<<<<<< HEAD
           <NationalitySelect
             value={formData.nationality}
             onChange={(nationality) => setFormData({ ...formData, nationality })}
             disabled={saving}
             enabled={isOpen}
           />
-=======
-          <select
-            value={formData.nationality}
-            onChange={(e) => setFormData({ ...formData, nationality: e.target.value })}
-            className={`${modalInputClass} appearance-none`}
-            disabled={saving || nationalitiesLoading}
-          >
-            <option value="" disabled hidden>
-              {nationalitiesLoading ? "جاري تحميل الجنسيات..." : "اختر الجنسية"}
-            </option>
-            {formData.nationality && !nationalityOptions.includes(formData.nationality) && (
-              <option value={formData.nationality}>{formData.nationality}</option>
-            )}
-            {nationalityOptions.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
         </ModalField>
         <ModalField label="الجنس" required>
           <select

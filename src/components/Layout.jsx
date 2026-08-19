@@ -49,10 +49,7 @@ const ALL_NAV = [
   { label:"المراجعات",       route:"/reviews",       icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg> },
   { label:"المحادثات",       route:"/conversations", icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg> },
   { label:"إنشاء رحلة",      route:"/create-trip",   icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg> },
-<<<<<<< HEAD
   { label:"طلباتي",          route:"/my-requests",   alwaysShow: true, icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg> },
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   { label:"العملاء",          route:"/clients",       icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg> },
   { label:"إدارة الوسطاء",    route:"/brokers",       icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg> },
   { label:"ادارة المكافآت",  route:"/rewards",       icon: <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></svg> },
@@ -896,11 +893,7 @@ export default function Layout({ children }) {
   const email     = user?.email ?? "";
   const avatar    = user?.imageUrl;
 
-<<<<<<< HEAD
   const navItems = ALL_NAV.filter((item) => isAdmin || item.alwaysShow || canSidebarRoute(item.route));
-=======
-  const navItems = ALL_NAV.filter((item) => isAdmin || canSidebarRoute(item.route));
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   const accountsChildren = ACCOUNTS_NAV.children
     .map((item) => {
       if (item.children) {
@@ -1305,7 +1298,8 @@ export default function Layout({ children }) {
       <main className="relative z-20 flex-1 flex flex-col overflow-hidden min-w-0 w-full bg-white shadow-[0_0_40px_rgba(0,0,0,0.25)] max-lg:rounded-none lg:rounded-tr-[32px] lg:rounded-br-[32px]">
 
         {/* Topbar */}
-        <header className="bg-white border-b border-gray-200/80 px-3 sm:px-4 lg:px-6 py-2.5 lg:py-3 flex items-center justify-between gap-2 shrink-0 shadow-sm pt-[max(0.5rem,env(safe-area-inset-top))]">
+        <header className="bg-white border-b border-gray-200/80 px-3 sm:px-4 lg:px-6 py-2.5 lg:py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 shrink-0 shadow-sm pt-[max(0.5rem,env(safe-area-inset-top))]">
+          <div className="flex items-center justify-between gap-2 min-w-0 w-full">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <button
               type="button"
@@ -1376,6 +1370,19 @@ export default function Layout({ children }) {
               )}
               <span className="text-xs font-medium text-gray-700 hidden sm:block">{firstName} {lastName}</span>
             </button>
+          </div>
+          </div>
+          <div className="sm:hidden flex items-center gap-2 bg-gray-100 rounded-full px-3 py-2 w-full border border-gray-200 focus-within:border-[#c9a84c]/40 focus-within:ring-2 focus-within:ring-[#c9a84c]/10 transition-all">
+            <SearchIcon />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={searchPlaceholder}
+              className="bg-transparent text-sm outline-none w-full text-right placeholder-gray-400 min-w-0"
+              dir="rtl"
+              aria-label="بحث"
+            />
           </div>
         </header>
 

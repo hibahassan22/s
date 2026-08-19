@@ -5,10 +5,9 @@ import {
   buildOfferedTripEditForm,
   updateOfferedTrip,
   OFFERED_STATUS_OPTIONS,
-<<<<<<< HEAD
   normalizeTripSales,
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
+  fetchTripWithoutDriverById,
+  isMultiRouteType,
 } from "../services/tripService.js";
 import { fetchSalesList } from "../services/salesService.js";
 import {
@@ -16,9 +15,72 @@ import {
   OPERATION_DAY_OPTIONS,
   parseOperationDayIds,
   formatOperationDaysText,
+  mapOperationDays,
 } from "../lib/tripFormUtils.js";
+import MapPickerModal, { MapPointButton } from "./ui/MapPickerModal";
 
 const API_BASE = "/api";
+
+const EMPTY_PASSENGER = {
+  customer_id: "",
+  full_name: "",
+  nationality: "سعودي",
+  gender: "ذكر",
+  operation_days: [],
+  start_lat: "",
+  start_lng: "",
+  end_lat: "",
+  end_lng: "",
+  departure_time: "",
+  return_time: "",
+  notes: "",
+};
+
+const EMPTY_EXCEPTION = { exception_date: "", departure_time: "", return_time: "", notes: "" };
+const EMPTY_STOP = { from: "", to: "", start_lat: "", start_lng: "", end_lat: "", end_lng: "", notes: "" };
+
+function coordsPoint(lat, lng) {
+  const a = Number(lat);
+  const b = Number(lng);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+  return { lat: a, lng: b };
+}
+
+function DayPills({ selectedLabels, onToggle, disabled }) {
+  const selectedIds = parseOperationDayIds(selectedLabels);
+  return (
+    <div className="flex gap-1.5 flex-wrap justify-end">
+      {OPERATION_DAY_OPTIONS.map((d) => {
+        const active = selectedIds.includes(d.id);
+        return (
+          <button
+            key={d.id}
+            type="button"
+            disabled={disabled}
+            onClick={() => onToggle(d.id)}
+            className={`flex flex-col items-center justify-center w-11 h-11 rounded-xl text-xs font-bold border transition-all disabled:opacity-50 ${
+              active
+                ? "bg-[#c9a84c] border-[#c9a84c] text-white"
+                : "bg-white border-gray-200 text-gray-600 hover:border-[#c9a84c]"
+            }`}
+          >
+            <span className="text-sm">{d.short}</span>
+            <span className="text-[9px] leading-tight">{d.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function toggleDayLabels(currentLabels, dayId) {
+  const current = parseOperationDayIds(currentLabels);
+  const next = current.includes(dayId)
+    ? current.filter((id) => id !== dayId)
+    : [...current, dayId];
+  const ordered = OPERATION_DAY_OPTIONS.map((d) => d.id).filter((id) => next.includes(id));
+  return mapOperationDays(ordered);
+}
 
 export default function EditOfferedTripModal({ isOpen, onClose, trip, onSuccess, title, zIndex }) {
   const toast = useToast();
@@ -28,6 +90,8 @@ export default function EditOfferedTripModal({ isOpen, onClose, trip, onSuccess,
   const [drivers, setDrivers] = useState([]);
   const originalRef = useRef(null);
   const commissionManualRef = useRef(false);
+  const [mapTarget, setMapTarget] = useState(null);
+  const [draftException, setDraftException] = useState(EMPTY_EXCEPTION);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -44,23 +108,38 @@ export default function EditOfferedTripModal({ isOpen, onClose, trip, onSuccess,
   }, [isOpen]);
 
   useEffect(() => {
-    if (isOpen && trip) {
-      commissionManualRef.current = false;
-      const initial = buildOfferedTripEditForm(trip);
+    if (!isOpen || !trip) return;
+    let cancelled = false;
+    commissionManualRef.current = false;
+    setDraftException(EMPTY_EXCEPTION);
+    setMapTarget(null);
+
+    const applyForm = (source) => {
+      const initial = buildOfferedTripEditForm(source);
       if (!initial.our_commission && initial.total_price) {
         initial.our_commission = calcOurCommission15(initial.total_price);
       }
+      if (cancelled) return;
       setForm(initial);
       originalRef.current = initial;
-    }
-  }, [isOpen, trip]);
+    };
+
+    applyForm(trip);
+    fetchTripWithoutDriverById(trip.id)
+      .then((full) => {
+        if (!full || cancelled) return;
+        applyForm({ ...trip, ...full });
+      })
+      .catch(() => {});
+
+    return () => { cancelled = true; };
+  }, [isOpen, trip?.id]);
 
   const selectedDayIds = useMemo(
     () => parseOperationDayIds(form.operation_days_text),
     [form.operation_days_text],
   );
 
-<<<<<<< HEAD
   const tripCreators = useMemo(() => {
     if (!trip) return [];
     const fromTrip = normalizeTripSales(trip).filter((s) => s.id || s.name);
@@ -91,8 +170,6 @@ export default function EditOfferedTripModal({ isOpen, onClose, trip, onSuccess,
     return [];
   }, [trip, form.sales_ids, salesOptions]);
 
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   if (!trip) return null;
 
   const handleChange = (e) => {
@@ -111,20 +188,6 @@ export default function EditOfferedTripModal({ isOpen, onClose, trip, onSuccess,
     setForm((p) => ({ ...p, [name]: value }));
   };
 
-<<<<<<< HEAD
-=======
-  const toggleSalesId = (id) => {
-    const sid = String(id);
-    setForm((p) => {
-      const ids = p.sales_ids ?? [];
-      return {
-        ...p,
-        sales_ids: ids.includes(sid) ? ids.filter((x) => x !== sid) : [...ids, sid],
-      };
-    });
-  };
-
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   const toggleOperationDay = (dayId) => {
     setForm((p) => {
       const current = parseOperationDayIds(p.operation_days_text);
@@ -133,9 +196,90 @@ export default function EditOfferedTripModal({ isOpen, onClose, trip, onSuccess,
         : [...current, dayId];
       // حافظ على ترتيب أيام الأسبوع
       const ordered = OPERATION_DAY_OPTIONS.map((d) => d.id).filter((id) => next.includes(id));
-      return { ...p, operation_days_text: formatOperationDaysText(ordered) };
+      return {
+        ...p,
+        operation_days_text: formatOperationDaysText(ordered),
+        trip_days_count: String(ordered.length || p.trip_days_count || ""),
+      };
     });
   };
+
+  const isMulti = isMultiRouteType(form.route_type);
+
+  const patchPrimary = (patch) => {
+    setForm((p) => ({ ...p, primary_passenger: { ...EMPTY_PASSENGER, ...p.primary_passenger, ...patch } }));
+  };
+
+  const patchPassenger = (index, patch) => {
+    setForm((p) => ({
+      ...p,
+      trip_passengers: (p.trip_passengers ?? []).map((row, i) => (
+        i === index ? { ...EMPTY_PASSENGER, ...row, ...patch } : row
+      )),
+    }));
+  };
+
+  const patchStop = (index, patch) => {
+    setForm((p) => ({
+      ...p,
+      trip_stops: (p.trip_stops ?? []).map((row, i) => (
+        i === index ? { ...EMPTY_STOP, ...row, ...patch } : row
+      )),
+    }));
+  };
+
+  const patchException = (index, patch) => {
+    setForm((p) => ({
+      ...p,
+      trip_exceptions: (p.trip_exceptions ?? []).map((row, i) => (
+        i === index ? { ...EMPTY_EXCEPTION, ...row, ...patch } : row
+      )),
+    }));
+  };
+
+  const applyMapPoint = (point) => {
+    if (!mapTarget || !point) return;
+    if (mapTarget === "trip-from") {
+      setForm((p) => ({ ...p, start_lat: point.lat, start_lng: point.lng }));
+    } else if (mapTarget === "trip-to") {
+      setForm((p) => ({ ...p, end_lat: point.lat, end_lng: point.lng }));
+    } else if (mapTarget === "primary-from") {
+      patchPrimary({ start_lat: point.lat, start_lng: point.lng });
+    } else if (mapTarget === "primary-to") {
+      patchPrimary({ end_lat: point.lat, end_lng: point.lng });
+    } else if (mapTarget?.scope === "extra") {
+      const key = mapTarget.point === "from"
+        ? { start_lat: point.lat, start_lng: point.lng }
+        : { end_lat: point.lat, end_lng: point.lng };
+      patchPassenger(mapTarget.index, key);
+    } else if (mapTarget?.scope === "stop") {
+      const key = mapTarget.point === "from"
+        ? { start_lat: point.lat, start_lng: point.lng }
+        : { end_lat: point.lat, end_lng: point.lng };
+      patchStop(mapTarget.index, key);
+    }
+    setMapTarget(null);
+  };
+
+  const mapInitialPoint = (() => {
+    if (mapTarget === "trip-from") return coordsPoint(form.start_lat, form.start_lng);
+    if (mapTarget === "trip-to") return coordsPoint(form.end_lat, form.end_lng);
+    if (mapTarget === "primary-from") return coordsPoint(form.primary_passenger?.start_lat, form.primary_passenger?.start_lng);
+    if (mapTarget === "primary-to") return coordsPoint(form.primary_passenger?.end_lat, form.primary_passenger?.end_lng);
+    if (mapTarget?.scope === "extra") {
+      const row = form.trip_passengers?.[mapTarget.index];
+      return mapTarget.point === "from"
+        ? coordsPoint(row?.start_lat, row?.start_lng)
+        : coordsPoint(row?.end_lat, row?.end_lng);
+    }
+    if (mapTarget?.scope === "stop") {
+      const row = form.trip_stops?.[mapTarget.index];
+      return mapTarget.point === "from"
+        ? coordsPoint(row?.start_lat, row?.start_lng)
+        : coordsPoint(row?.end_lat, row?.end_lng);
+    }
+    return null;
+  })();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -162,7 +306,7 @@ export default function EditOfferedTripModal({ isOpen, onClose, trip, onSuccess,
       onClose={onClose}
       title={title ?? `تعديل الرحلة #${trip?.id}`}
       isSubmitting={isSubmitting}
-      size="xl"
+      size={isMulti ? "2xl" : "xl"}
       zIndex={zIndex}
     >
       <form onSubmit={handleSubmit} className="space-y-5" dir="rtl">
@@ -243,6 +387,18 @@ export default function EditOfferedTripModal({ isOpen, onClose, trip, onSuccess,
                 disabled={isSubmitting}
               />
             </ModalField>
+            {isMulti && (
+              <ModalField label="عدد أيام الرحلة">
+                <input
+                  name="trip_days_count"
+                  type="number"
+                  value={form.trip_days_count}
+                  onChange={handleChange}
+                  className={modalInputClass}
+                  disabled={isSubmitting}
+                />
+              </ModalField>
+            )}
             <div className="sm:col-span-2">
               <ModalField label="أيام التشغيل (اختياري)" hint="اختياري — اضغطي لاختيار أو إلغاء أي يوم">
                 <div className="flex gap-1.5 flex-wrap justify-end">
@@ -297,6 +453,297 @@ export default function EditOfferedTripModal({ isOpen, onClose, trip, onSuccess,
           </div>
         </div>
 
+        {isMulti && (
+          <div>
+            <h3 className={sectionTitle}>مسار الرحلة (إحداثيات)</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <ModalField label="إحداثيات الانطلاق">
+                <MapPointButton
+                  label={coordsPoint(form.start_lat, form.start_lng) ? `${form.start_lat}, ${form.start_lng}` : ""}
+                  hasCoords={coordsPoint(form.start_lat, form.start_lng)}
+                  onClick={() => setMapTarget("trip-from")}
+                  onCoords={(point) => setForm((p) => ({ ...p, start_lat: point.lat, start_lng: point.lng }))}
+                />
+              </ModalField>
+              <ModalField label="إحداثيات الوصول">
+                <MapPointButton
+                  label={coordsPoint(form.end_lat, form.end_lng) ? `${form.end_lat}, ${form.end_lng}` : ""}
+                  hasCoords={coordsPoint(form.end_lat, form.end_lng)}
+                  onClick={() => setMapTarget("trip-to")}
+                  onCoords={(point) => setForm((p) => ({ ...p, end_lat: point.lat, end_lng: point.lng }))}
+                />
+              </ModalField>
+            </div>
+          </div>
+        )}
+
+        {isMulti && (
+          <div>
+            <h3 className={sectionTitle}>الراكب الأساسي</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <ModalField label="رقم العميل">
+                <input
+                  value={form.primary_passenger?.customer_id ?? ""}
+                  onChange={(e) => patchPrimary({ customer_id: e.target.value })}
+                  className={modalInputClass}
+                  disabled={isSubmitting}
+                />
+              </ModalField>
+              <ModalField label="الاسم">
+                <input
+                  value={form.primary_passenger?.full_name ?? ""}
+                  onChange={(e) => patchPrimary({ full_name: e.target.value })}
+                  className={modalInputClass}
+                  disabled={isSubmitting}
+                />
+              </ModalField>
+              <ModalField label="الجنسية">
+                <input
+                  value={form.primary_passenger?.nationality ?? ""}
+                  onChange={(e) => patchPrimary({ nationality: e.target.value })}
+                  className={modalInputClass}
+                  disabled={isSubmitting}
+                />
+              </ModalField>
+              <ModalField label="الجنس">
+                <select
+                  value={form.primary_passenger?.gender ?? ""}
+                  onChange={(e) => patchPrimary({ gender: e.target.value })}
+                  className={modalInputClass}
+                  disabled={isSubmitting}
+                >
+                  <option value="">اختر</option>
+                  <option value="ذكر">ذكر</option>
+                  <option value="أنثى">أنثى</option>
+                </select>
+              </ModalField>
+              <ModalField label="وقت الانطلاق">
+                <input
+                  type="time"
+                  value={form.primary_passenger?.departure_time || ""}
+                  onChange={(e) => patchPrimary({ departure_time: e.target.value })}
+                  className={modalInputClass}
+                  disabled={isSubmitting}
+                />
+              </ModalField>
+              <ModalField label="وقت العودة">
+                <input
+                  type="time"
+                  value={form.primary_passenger?.return_time || ""}
+                  onChange={(e) => patchPrimary({ return_time: e.target.value })}
+                  className={modalInputClass}
+                  disabled={isSubmitting}
+                />
+              </ModalField>
+              <div className="sm:col-span-2">
+                <ModalField label="أيام تشغيل الراكب">
+                  <DayPills
+                    selectedLabels={form.primary_passenger?.operation_days}
+                    disabled={isSubmitting}
+                    onToggle={(dayId) => patchPrimary({
+                      operation_days: toggleDayLabels(form.primary_passenger?.operation_days, dayId),
+                    })}
+                  />
+                </ModalField>
+              </div>
+              <ModalField label="انطلاق الراكب">
+                <MapPointButton
+                  hasCoords={coordsPoint(form.primary_passenger?.start_lat, form.primary_passenger?.start_lng)}
+                  onClick={() => setMapTarget("primary-from")}
+                  onCoords={(point) => patchPrimary({ start_lat: point.lat, start_lng: point.lng })}
+                />
+              </ModalField>
+              <ModalField label="وصول الراكب">
+                <MapPointButton
+                  hasCoords={coordsPoint(form.primary_passenger?.end_lat, form.primary_passenger?.end_lng)}
+                  onClick={() => setMapTarget("primary-to")}
+                  onCoords={(point) => patchPrimary({ end_lat: point.lat, end_lng: point.lng })}
+                />
+              </ModalField>
+              <div className="sm:col-span-2">
+                <ModalField label="ملاحظات الراكب">
+                  <textarea
+                    rows={2}
+                    value={form.primary_passenger?.notes ?? ""}
+                    onChange={(e) => patchPrimary({ notes: e.target.value })}
+                    className={`${modalInputClass} resize-none`}
+                    disabled={isSubmitting}
+                  />
+                </ModalField>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {isMulti && (
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => setForm((p) => ({ ...p, trip_passengers: [...(p.trip_passengers ?? []), { ...EMPTY_PASSENGER }] }))}
+                className="text-xs border border-[#c9a84c] text-[#c9a84c] px-3 py-1.5 rounded-lg hover:bg-amber-50"
+              >
+                إضافة راكب
+              </button>
+              <h3 className={`${sectionTitle} mb-0`}>الركاب الإضافيون</h3>
+            </div>
+            {(form.trip_passengers ?? []).length === 0 ? (
+              <p className="text-xs text-gray-400 text-right">لا يوجد ركاب إضافيون</p>
+            ) : (
+              <div className="space-y-3">
+                {(form.trip_passengers ?? []).map((row, idx) => (
+                  <div key={idx} className="rounded-xl border border-gray-100 p-3 space-y-3">
+                    <div className="flex justify-between items-center">
+                      <button
+                        type="button"
+                        className="text-[10px] text-red-500"
+                        onClick={() => setForm((p) => ({
+                          ...p,
+                          trip_passengers: (p.trip_passengers ?? []).filter((_, i) => i !== idx),
+                        }))}
+                      >
+                        حذف
+                      </button>
+                      <p className="text-xs font-bold text-gray-700">راكب {idx + 1}</p>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <ModalField label="رقم العميل">
+                        <input value={row.customer_id} onChange={(e) => patchPassenger(idx, { customer_id: e.target.value })} className={modalInputClass} disabled={isSubmitting} />
+                      </ModalField>
+                      <ModalField label="الاسم">
+                        <input value={row.full_name} onChange={(e) => patchPassenger(idx, { full_name: e.target.value })} className={modalInputClass} disabled={isSubmitting} />
+                      </ModalField>
+                      <ModalField label="وقت الانطلاق">
+                        <input type="time" value={row.departure_time || ""} onChange={(e) => patchPassenger(idx, { departure_time: e.target.value })} className={modalInputClass} disabled={isSubmitting} />
+                      </ModalField>
+                      <ModalField label="وقت العودة">
+                        <input type="time" value={row.return_time || ""} onChange={(e) => patchPassenger(idx, { return_time: e.target.value })} className={modalInputClass} disabled={isSubmitting} />
+                      </ModalField>
+                      <div className="sm:col-span-2">
+                        <DayPills
+                          selectedLabels={row.operation_days}
+                          disabled={isSubmitting}
+                          onToggle={(dayId) => patchPassenger(idx, { operation_days: toggleDayLabels(row.operation_days, dayId) })}
+                        />
+                      </div>
+                      <ModalField label="انطلاق">
+                        <MapPointButton
+                          hasCoords={coordsPoint(row.start_lat, row.start_lng)}
+                          onClick={() => setMapTarget({ scope: "extra", index: idx, point: "from" })}
+                          onCoords={(point) => patchPassenger(idx, { start_lat: point.lat, start_lng: point.lng })}
+                        />
+                      </ModalField>
+                      <ModalField label="وصول">
+                        <MapPointButton
+                          hasCoords={coordsPoint(row.end_lat, row.end_lng)}
+                          onClick={() => setMapTarget({ scope: "extra", index: idx, point: "to" })}
+                          onCoords={(point) => patchPassenger(idx, { end_lat: point.lat, end_lng: point.lng })}
+                        />
+                      </ModalField>
+                      <div className="sm:col-span-2">
+                        <ModalField label="ملاحظات">
+                          <input value={row.notes} onChange={(e) => patchPassenger(idx, { notes: e.target.value })} className={modalInputClass} disabled={isSubmitting} />
+                        </ModalField>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {isMulti && (
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => setForm((p) => ({ ...p, trip_stops: [...(p.trip_stops ?? []), { ...EMPTY_STOP }] }))}
+                className="text-xs border border-[#c9a84c] text-[#c9a84c] px-3 py-1.5 rounded-lg hover:bg-amber-50"
+              >
+                إضافة توقف
+              </button>
+              <h3 className={`${sectionTitle} mb-0`}>توقفات المسار</h3>
+            </div>
+            {(form.trip_stops ?? []).length === 0 ? (
+              <p className="text-xs text-gray-400 text-right">لا توجد توقفات</p>
+            ) : (
+              <div className="space-y-3">
+                {(form.trip_stops ?? []).map((row, idx) => (
+                  <div key={idx} className="rounded-xl border border-gray-100 p-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="sm:col-span-2 flex justify-between">
+                      <button type="button" className="text-[10px] text-red-500" onClick={() => setForm((p) => ({ ...p, trip_stops: (p.trip_stops ?? []).filter((_, i) => i !== idx) }))}>حذف</button>
+                      <p className="text-xs font-bold text-gray-700">توقف {idx + 1}</p>
+                    </div>
+                    <ModalField label="من"><input value={row.from} onChange={(e) => patchStop(idx, { from: e.target.value })} className={modalInputClass} disabled={isSubmitting} /></ModalField>
+                    <ModalField label="إلى"><input value={row.to} onChange={(e) => patchStop(idx, { to: e.target.value })} className={modalInputClass} disabled={isSubmitting} /></ModalField>
+                    <ModalField label="انطلاق">
+                      <MapPointButton hasCoords={coordsPoint(row.start_lat, row.start_lng)} onClick={() => setMapTarget({ scope: "stop", index: idx, point: "from" })} onCoords={(point) => patchStop(idx, { start_lat: point.lat, start_lng: point.lng })} />
+                    </ModalField>
+                    <ModalField label="وصول">
+                      <MapPointButton hasCoords={coordsPoint(row.end_lat, row.end_lng)} onClick={() => setMapTarget({ scope: "stop", index: idx, point: "to" })} onCoords={(point) => patchStop(idx, { end_lat: point.lat, end_lng: point.lng })} />
+                    </ModalField>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {isMulti && (
+          <div>
+            <h3 className={sectionTitle}>استثناءات الجدول</h3>
+            <div className="space-y-2 mb-3">
+              {(form.trip_exceptions ?? []).map((ex, idx) => (
+                <div key={`${ex.exception_date}-${idx}`} className="rounded-xl border border-amber-100 bg-amber-50/60 p-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <ModalField label="التاريخ">
+                    <input type="date" value={ex.exception_date} onChange={(e) => patchException(idx, { exception_date: e.target.value })} className={modalInputClass} disabled={isSubmitting} />
+                  </ModalField>
+                  <div className="flex items-end justify-between gap-2">
+                    <button type="button" className="text-[10px] text-red-500 mb-2" onClick={() => setForm((p) => ({ ...p, trip_exceptions: (p.trip_exceptions ?? []).filter((_, i) => i !== idx) }))}>حذف</button>
+                    <div className="flex-1 grid grid-cols-2 gap-2">
+                      <input type="time" value={ex.departure_time || ""} onChange={(e) => patchException(idx, { departure_time: e.target.value })} className={modalInputClass} disabled={isSubmitting} />
+                      <input type="time" value={ex.return_time || ""} onChange={(e) => patchException(idx, { return_time: e.target.value })} className={modalInputClass} disabled={isSubmitting} />
+                    </div>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <input value={ex.notes} onChange={(e) => patchException(idx, { notes: e.target.value })} placeholder="ملاحظات الاستثناء" className={modalInputClass} disabled={isSubmitting} />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="rounded-xl border border-dashed border-gray-200 p-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <ModalField label="تاريخ استثناء جديد">
+                <input type="date" value={draftException.exception_date} onChange={(e) => setDraftException((p) => ({ ...p, exception_date: e.target.value }))} className={modalInputClass} disabled={isSubmitting} />
+              </ModalField>
+              <ModalField label="الانطلاق">
+                <input type="time" value={draftException.departure_time} onChange={(e) => setDraftException((p) => ({ ...p, departure_time: e.target.value }))} className={modalInputClass} disabled={isSubmitting} />
+              </ModalField>
+              <ModalField label="العودة">
+                <input type="time" value={draftException.return_time} onChange={(e) => setDraftException((p) => ({ ...p, return_time: e.target.value }))} className={modalInputClass} disabled={isSubmitting} />
+              </ModalField>
+              <ModalField label="ملاحظات">
+                <input value={draftException.notes} onChange={(e) => setDraftException((p) => ({ ...p, notes: e.target.value }))} className={modalInputClass} disabled={isSubmitting} />
+              </ModalField>
+              <div className="sm:col-span-2 flex justify-start">
+                <button
+                  type="button"
+                  disabled={isSubmitting || !draftException.exception_date || !draftException.departure_time}
+                  onClick={() => {
+                    setForm((p) => ({ ...p, trip_exceptions: [...(p.trip_exceptions ?? []), { ...draftException }] }));
+                    setDraftException(EMPTY_EXCEPTION);
+                  }}
+                  className="text-xs bg-[#c9a84c] text-white px-3 py-1.5 rounded-lg disabled:opacity-50"
+                >
+                  إضافة استثناء
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         <div>
           <ModalField label="ملاحظات الرحلة">
             <textarea
@@ -311,7 +758,6 @@ export default function EditOfferedTripModal({ isOpen, onClose, trip, onSuccess,
         </div>
 
         <div>
-<<<<<<< HEAD
           <h3 className={sectionTitle}>منشئ الرحلة</h3>
           {tripCreators.length === 0 ? (
             <p className="text-xs text-gray-400 text-right">غير محدد</p>
@@ -341,32 +787,6 @@ export default function EditOfferedTripModal({ isOpen, onClose, trip, onSuccess,
               ))}
             </div>
           )}
-=======
-          <h3 className={sectionTitle}>موظفو المبيعات</h3>
-          <div className="flex flex-wrap gap-2">
-            {salesOptions.map((s) => {
-              const sid = String(s.id);
-              const checked = (form.sales_ids ?? []).includes(sid);
-              return (
-                <label
-                  key={sid}
-                  className={`inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border cursor-pointer ${
-                    checked ? "border-[#c9a84c] bg-[#fffcf5] text-[#9C6402]" : "border-gray-200 text-gray-600"
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => toggleSalesId(sid)}
-                    disabled={isSubmitting}
-                    className="sr-only"
-                  />
-                  {s.name || sid}
-                </label>
-              );
-            })}
-          </div>
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
         </div>
 
         <ModalActions
@@ -376,6 +796,14 @@ export default function EditOfferedTripModal({ isOpen, onClose, trip, onSuccess,
           isSubmitting={isSubmitting}
         />
       </form>
+      {mapTarget && (
+        <MapPickerModal
+          title="تحديد الموقع"
+          onClose={() => setMapTarget(null)}
+          onConfirm={applyMapPoint}
+          initialPoint={mapInitialPoint}
+        />
+      )}
     </AppModal>
   );
 }

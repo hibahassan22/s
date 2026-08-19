@@ -1,4 +1,4 @@
-import { getIdToken, getSession, getCurrentSale } from "./authService.js";
+import { getIdToken, getSession, getCurrentSale, getCurrentAccountId } from "./authService.js";
 import { fetchApiActorContext } from "../lib/assignmentContext.js";
 import { fetchPlatformAccounts } from "./platformAccountsService.js";
 import { resolveAllAccountIdsForSale } from "../lib/platformAccountMembership.js";
@@ -95,9 +95,7 @@ export async function resolveCurrentAccountDisplay() {
   if (!sale) return { accountId: "", accountName: "" };
 
   const token = session?.token ?? sale?.token ?? null;
-  const fromSession = session?.accountSession?.accountIds?.[0]
-    ?? sale?.account_id
-    ?? null;
+  const fromSession = getCurrentAccountId();
 
   let accountId = fromSession != null && fromSession !== "" ? String(fromSession) : "";
 

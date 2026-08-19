@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-<<<<<<< HEAD
 import { useSearchParams } from "react-router-dom";
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 import { Users } from "lucide-react";
 import { useAuthContext } from "../context/AuthContext.jsx";
 import { useToast } from "../lib/toast.jsx";
@@ -54,10 +51,7 @@ export default function StaffUsersPage() {
   const { user: currentUser } = useAuthContext();
   const toast = useToast();
   const { can } = usePermissions();
-<<<<<<< HEAD
   const [searchParams, setSearchParams] = useSearchParams();
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   const canCreate = can(PERMISSIONS.USERS_CREATE);
   const canEdit = can(PERMISSIONS.USERS_EDIT);
   const canDelete = can(PERMISSIONS.USERS_DELETE);
@@ -103,14 +97,11 @@ export default function StaffUsersPage() {
     loadSalesUsers();
   }, [loadSalesUsers]);
 
-<<<<<<< HEAD
   useEffect(() => {
     const saleId = searchParams.get("sale") || searchParams.get("id");
     if (saleId) setViewUserId(saleId);
   }, [searchParams]);
 
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   const roleOptions = useMemo(() => buildRoleOptions(apiRoles, { apiOnly: true }), [apiRoles]);
 
   const users = useMemo(() => {
@@ -405,7 +396,6 @@ export default function StaffUsersPage() {
 
       <UserDetailsModal
         isOpen={!!viewUserId}
-<<<<<<< HEAD
         onClose={() => {
           setViewUserId(null);
           if (searchParams.has("sale") || searchParams.has("id")) {
@@ -415,9 +405,6 @@ export default function StaffUsersPage() {
             setSearchParams(next, { replace: true });
           }
         }}
-=======
-        onClose={() => setViewUserId(null)}
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
         userId={viewUserId}
         initialSale={salesUsers.find((s) => String(s.id) === String(viewUserId)) ?? null}
         roles={roleOptions}

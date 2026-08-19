@@ -8,11 +8,7 @@ import {
   extractPlaceNameFromShare,
   sanitizeMapsPaste,
 } from "../../lib/tripMapLocation.js";
-<<<<<<< HEAD
 import { expandShortMapsLinkDetailed } from "../../lib/expandMapsLink.js";
-=======
-import { expandShortMapsLink } from "../../lib/expandMapsLink.js";
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
 function normalizePoint(point) {
   if (!point) return null;
@@ -89,7 +85,6 @@ export function MapPointButton({
     setError("");
     try {
       let point = parseCoordsFromMapsInput(q);
-<<<<<<< HEAD
       let linkError = "";
       if (!point) {
         const expanded = await expandShortMapsLinkDetailed(q);
@@ -100,15 +95,6 @@ export function MapPointButton({
       if (point && applyPoint(point)) return;
       if (url || looksLikeShortMapsLink(q)) {
         setError(linkError || "تعذر تحديد الموقع من اللينك — انسخي اللينك كامل من Google Maps");
-=======
-      const url = extractMapsUrlFromText(q) || (looksLikeShortMapsLink(q) ? q : null);
-      if (!point && url) {
-        point = await expandShortMapsLink(q);
-      }
-      if (point && applyPoint(point)) return;
-      if (url || looksLikeShortMapsLink(q)) {
-        setError("تعذر تحديد الموقع من اللينك");
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
       } else if (q.includes(",") || q.includes("،")) {
         setError("صيغة الإحداثيات غير صحيحة — مثال: 24.80956, 46.88261");
       }
@@ -127,10 +113,7 @@ export function MapPointButton({
     if (autoTriedRef.current === q) return;
     const isShort =
       looksLikeShortMapsLink(q)
-<<<<<<< HEAD
       || Boolean(extractMapsUrlFromText(q))
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
       || /^https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps|share\.google)\//i.test(q);
     if (!isShort) return;
     autoTriedRef.current = q;
@@ -309,7 +292,6 @@ export default function MapPickerModal({
     setSearching(true);
 
     try {
-<<<<<<< HEAD
       const directPoint = parseCoordsFromMapsInput(q);
       let point = directPoint;
       let linkError = "";
@@ -320,21 +302,6 @@ export default function MapPickerModal({
       }
       const mapsUrl = extractMapsUrlFromText(q) || (looksLikeShortMapsLink(q) ? q : null);
       const triedLinkExpand = !directPoint && Boolean(mapsUrl);
-=======
-      let point = parseCoordsFromMapsInput(q);
-      const mapsUrl = extractMapsUrlFromText(q) || (looksLikeShortMapsLink(q) ? q : null);
-      const needsExpand =
-        !point
-        && Boolean(mapsUrl)
-        && (
-          looksLikeShortMapsLink(mapsUrl)
-          || /google\.|maps\.|goo\.gl|apple\.com\/maps|share\.google/i.test(mapsUrl)
-        );
-
-      if (needsExpand) {
-        point = await expandShortMapsLink(q);
-      }
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
       if (point) {
         placeOnMap(point.lat, point.lng);
@@ -355,15 +322,10 @@ export default function MapPickerModal({
         }
       }
 
-<<<<<<< HEAD
       if (triedLinkExpand) {
         setSearchError(
           linkError || "تعذر تحديد الموقع من اللينك — انسخي اللينك كامل من Google Maps أو أدخلي إحداثيات",
         );
-=======
-      if (needsExpand) {
-        setSearchError("تعذر تحديد الموقع من اللينك — جرّبي تاني أو حطي إحداثيات");
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
         return;
       }
 
@@ -385,10 +347,7 @@ export default function MapPickerModal({
     if (autoSearchTriedRef.current === q) return;
     const isShort =
       looksLikeShortMapsLink(q)
-<<<<<<< HEAD
       || Boolean(extractMapsUrlFromText(q))
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
       || /^https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps|share\.google)\//i.test(q);
     if (!isShort) return;
     autoSearchTriedRef.current = q;
@@ -407,6 +366,7 @@ export default function MapPickerModal({
       onClose={onClose}
       title={title}
       size="lg"
+      zIndex={12000}
       footer={
         <div className="space-y-2">
           <p className="text-xs text-gray-400 text-center">اضغط على الخريطة لتحديد موقع اللقاء</p>

@@ -4,14 +4,11 @@ import {
   applyTrackingActorToFormData,
   fetchTrackingActor,
 } from "../lib/assignmentContext.js";
-<<<<<<< HEAD
 import {
   bankingStatusFromBalance,
   saveDriverBankingData,
 } from "../lib/driverBanking.js";
 import { fetchDriverById } from "../lib/driverStatuses.js";
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
 const API_BASE = "/api";
 
@@ -55,15 +52,17 @@ export async function updateDriverRecord(driverId, formData) {
   });
   return res;
 }
-<<<<<<< HEAD
 
 /** تحديث رصيد محفظة السائق بعد استرداد بطريقة رصيد */
-export async function setDriverWalletBalance(driverId, nextBalance) {
+export async function setDriverWalletBalance(driverId, nextBalance, bankingStatus) {
   const id = String(driverId ?? "").trim();
   if (!id) throw new Error("معرّف السائق غير متوفر");
   const n = Number(nextBalance);
   if (!Number.isFinite(n)) throw new Error("رصيد غير صالح");
-  const status = bankingStatusFromBalance(n);
+  const status =
+    bankingStatus === "غير مؤهل" || bankingStatus === "مؤهل"
+      ? bankingStatus
+      : bankingStatusFromBalance(n);
   const fd = new FormData();
   const driver = await fetchDriverById(id).catch(() => null);
   if (driver && typeof driver === "object") {
@@ -98,5 +97,3 @@ export async function setDriverWalletBalance(driverId, nextBalance) {
   saveDriverBankingData(id, { balance: n, bankingStatus: status });
   return n;
 }
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1

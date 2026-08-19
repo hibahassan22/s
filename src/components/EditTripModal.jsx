@@ -1,18 +1,11 @@
-<<<<<<< HEAD
 import { useState, useEffect, useRef, useMemo } from "react";
-=======
-import { useState, useEffect, useRef } from "react";
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 import { useToast } from "../lib/toast";
 import AppModal, { ModalField, ModalActions, modalInputClass } from "./ui/AppModal";
 import {
   buildTripEditForm,
   updateTrip,
   TRIP_STATUS_OPTIONS,
-<<<<<<< HEAD
   normalizeTripSales,
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 } from "../services/tripService.js";
 import { fetchSalesList } from "../services/salesService.js";
 
@@ -46,7 +39,6 @@ export default function EditTripModal({ isOpen, onClose, trip, onSuccess }) {
     }
   }, [isOpen, trip]);
 
-<<<<<<< HEAD
   const tripCreators = useMemo(() => {
     if (!trip) return [];
     const fromTrip = normalizeTripSales(trip).filter((s) => s.id || s.name);
@@ -77,8 +69,6 @@ export default function EditTripModal({ isOpen, onClose, trip, onSuccess }) {
     return [];
   }, [trip, form.sales_ids, salesOptions]);
 
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   if (!trip) return null;
 
   const handleChange = (e) => {
@@ -86,20 +76,6 @@ export default function EditTripModal({ isOpen, onClose, trip, onSuccess }) {
     setForm((p) => ({ ...p, [name]: value }));
   };
 
-<<<<<<< HEAD
-=======
-  const toggleSalesId = (id) => {
-    const sid = String(id);
-    setForm((p) => {
-      const ids = p.sales_ids ?? [];
-      return {
-        ...p,
-        sales_ids: ids.includes(sid) ? ids.filter((x) => x !== sid) : [...ids, sid],
-      };
-    });
-  };
-
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (isSubmitting) return;
@@ -268,7 +244,6 @@ export default function EditTripModal({ isOpen, onClose, trip, onSuccess }) {
         </div>
 
         <div>
-<<<<<<< HEAD
           <h3 className={sectionTitle}>منشئ الرحلة</h3>
           {tripCreators.length === 0 ? (
             <p className="text-xs text-gray-400 text-right">غير محدد</p>
@@ -298,37 +273,6 @@ export default function EditTripModal({ isOpen, onClose, trip, onSuccess }) {
               ))}
             </div>
           )}
-=======
-          <h3 className={sectionTitle}>موظفو المبيعات</h3>
-          <div className="flex flex-wrap gap-2">
-            {salesOptions.length === 0 && (form.sales_ids ?? []).map((id) => (
-              <span key={id} className="text-xs bg-amber-50 border border-amber-100 px-2 py-1 rounded-full">
-                {id}
-              </span>
-            ))}
-            {salesOptions.map((s) => {
-              const sid = String(s.id);
-              const checked = (form.sales_ids ?? []).includes(sid);
-              return (
-                <label
-                  key={sid}
-                  className={`inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border cursor-pointer ${
-                    checked ? "border-[#c9a84c] bg-[#fffcf5] text-[#9C6402]" : "border-gray-200 text-gray-600"
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => toggleSalesId(sid)}
-                    disabled={isSubmitting}
-                    className="sr-only"
-                  />
-                  {s.name || sid}
-                </label>
-              );
-            })}
-          </div>
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
         </div>
 
         <ModalActions

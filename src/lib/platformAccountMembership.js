@@ -42,7 +42,7 @@ export function memberRowMatchesSale(member, sale) {
   const refs = saleReferenceKeys(sale);
   const nested = member.sale ?? member.sales ?? member.sale_record;
   if (nested && typeof nested === "object") {
-    for (const v of [nested.id, nested.uid, nested.user_id, nested.sales_id]) {
+    for (const v of [nested.id, nested.uid, nested.user_id, nested.sales_id, nested.sale_id]) {
       if (v != null && refs.has(String(v).trim())) return true;
     }
     const em = String(nested.email ?? "").trim().toLowerCase();
@@ -51,9 +51,10 @@ export function memberRowMatchesSale(member, sale) {
   for (const key of [
     member.sale_id,
     member.sales_id,
+    member.saleId,
     member.uid,
     member.user_id,
-    member.saleId,
+    member.employee_id,
   ]) {
     if (key == null || key === "") continue;
     if (refs.has(String(key).trim())) return true;
@@ -61,6 +62,19 @@ export function memberRowMatchesSale(member, sale) {
   const email = String(member.email ?? "").trim().toLowerCase();
   if (email && refs.has(email)) return true;
   return false;
+}
+
+export function accountIdFromMemberRow(row) {
+  if (!row || typeof row !== "object") return null;
+  const id =
+    row.account_id
+    ?? row.accounts_id
+    ?? row.accountId
+    ?? row.account?.id
+    ?? row.account?.account_id
+    ?? null;
+  if (id == null || id === "") return null;
+  return String(id);
 }
 
 function extractList(data) {
@@ -96,17 +110,19 @@ export async function resolveAllAccountIdsForSale(sale, token, loginExtras = nul
   const ids = new Set(accountIdsFromSaleRecord(sale, loginExtras));
 
   const rows = await fetchAccountSales(token);
-  for (const row of rows) {
+  for (const row of salesRows) {
     if (!memberRowMatchesSale(row, sale)) continue;
-    const aid = row?.account_id;
+    const aid = accountIdFromMemberRow(row) ?? row?.account_id;
     if (aid != null && aid !== "") ids.add(String(aid));
   }
 
   if (!ids.size && sale?.id) {
     const sid = String(sale.id).trim();
     for (const row of rows) {
-      if (String(row?.sale_id ?? "").trim() === sid && row?.account_id != null) {
-        ids.add(String(row.account_id));
+      const rowSaleId = String(row?.sale_id ?? row?.sales_id ?? "").trim();
+      if (rowSaleId === sid) {
+        const aid = accountIdFromMemberRow(row) ?? row?.account_id;
+        if (aid != null && aid !== "") ids.add(String(aid));
       }
     }
   }

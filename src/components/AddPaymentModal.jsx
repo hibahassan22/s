@@ -749,10 +749,18 @@ export default function AddPaymentModal({ isOpen, onClose, tripId, tripTotalPric
   };
 
   const handleRecipientDriverChange = (requestId) => {
+    const opt = recipientSearchList.find((d) => String(d.id) === String(requestId));
+    const withdrawAmt = Number(opt?.withdraw_amount);
     setFormData((p) => ({
       ...p,
       recipient_driver_id: requestId,
-      trip_edit_request_id: requestId,
+      trip_edit_request_id: opt?.trip_edit_request_id || "",
+      ...(formData.recipient_mode === "بعمولة"
+        && Number.isFinite(withdrawAmt)
+        && withdrawAmt > 0
+        && !p.amount_paid
+        ? { amount_paid: String(withdrawAmt) }
+        : {}),
     }));
   };
 
@@ -827,7 +835,7 @@ export default function AddPaymentModal({ isOpen, onClose, tripId, tripTotalPric
         toast.error("اختر استرداد أو عمولة وسيط");
         return;
       }
-      const requestId = formData.trip_edit_request_id || formData.recipient_driver_id;
+      const requestId = formData.recipient_driver_id;
       if (formData.recipient_mode === "بعمولة" || formData.recipient_mode === "استرداد") {
         if (!requestId) {
           toast.error(
@@ -907,13 +915,22 @@ export default function AddPaymentModal({ isOpen, onClose, tripId, tripTotalPric
             ? "refund"
             : undefined;
       payload.trip_edit_request_id =
-        formData.trip_edit_request_id || formData.recipient_driver_id || undefined;
+        selectedRecipient?.trip_edit_request_id || undefined;
+      payload.broker_id = selectedRecipient?.broker_id || undefined;
+      if (formData.recipient_mode === "بعمولة") {
+        const commission = Number(selectedRecipient?.withdraw_amount);
+        if (Number.isFinite(commission) && commission > 0) {
+          payload.broker_commission = commission;
+          payload.amount = commission;
+        }
+      }
       payload.sender_name = resolveSenderName() || undefined;
       payload.driver_id = undefined;
       payload.sender_driver_id = undefined;
       payload.recipient_driver_id = undefined;
       payload.recipient_mode = undefined;
       payload.commission_transfer_date = undefined;
+      payload.transfer_image = undefined;
     }
 
     setIsSubmitting(true);
@@ -1295,7 +1312,7 @@ export default function AddPaymentModal({ isOpen, onClose, tripId, tripTotalPric
                         formData.recipient_mode === "استرداد"
                           ? "لا يوجد استرداد (سائق آخر) معتمد وغير مدفوع"
                           : formData.recipient_mode === "بعمولة"
-                            ? "لا يوجد وسيط بسحب معتمد وغير مدفوع"
+                            ? "لا يوجد وسيط له سحب متاح"
                             : "لا يوجد سائقون"
                       }
                       getOptionLabel={(item) => item.name || getDriverName(item)}
@@ -1309,7 +1326,7 @@ export default function AddPaymentModal({ isOpen, onClose, tripId, tripTotalPric
                     />
                     {formData.recipient_mode === "بعمولة" && !recipientSearchList.length && (
                       <p className="text-xs text-amber-700 text-right mt-1">
-                        لا يوجد وسيط بسحب معتمد وغير مدفوع بعد الموافقة في مركز الموافقات.
+                        لا يوجد وسيط له سحب متاح (غير معتمد بعد).
                       </p>
                     )}
                     {formData.recipient_mode === "استرداد" && !recipientSearchList.length && (
@@ -1321,20 +1338,6 @@ export default function AddPaymentModal({ isOpen, onClose, tripId, tripTotalPric
                 ) : (
                   <p className="text-xs text-gray-400 text-right">اختر استرداد أو عمولة وسيط أولاً</p>
                 )}
-              </ModalField>
-
-              <ModalField label="صورة التحويل">
-                <label className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-500 hover:bg-gray-50 transition-colors ${isSubmitting ? "opacity-50 pointer-events-none" : ""}`}>
-                  <Upload className="w-4 h-4 text-gray-400" />
-                  <span>{formData.transfer_image ? formData.transfer_image.name : "اختر الملف"}</span>
-                  <input
-                    type="file"
-                    className="hidden"
-                    accept="image/*"
-                    disabled={isSubmitting}
-                    onChange={(e) => set("transfer_image", e.target.files?.[0] ?? null)}
-                  />
-                </label>
               </ModalField>
             </div>
           )}

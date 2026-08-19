@@ -78,10 +78,7 @@ export default function TripRefundModal({
       await assertNoPendingTripRefund(tripId);
       const json = await processRefund({
         tripId,
-<<<<<<< HEAD
         driverId,
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
         refundMethod: method,
         refundAmount: value,
         notes,

@@ -2,7 +2,6 @@ import {
   parseCoordsFromMapsInput,
   sanitizeMapsPaste,
   extractMapsUrlFromText,
-<<<<<<< HEAD
   extractPlaceNameFromShare,
   looksLikeShortMapsLink,
 } from "./tripMapLocation.js";
@@ -14,10 +13,6 @@ function coordinatesApiUrl() {
   return "/api/get-coordinates-from-link";
 }
 
-=======
-} from "./tripMapLocation.js";
-
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 function pointFromExpandPayload(data) {
   if (!data || typeof data !== "object") return null;
   if (data.ok === false) return null;
@@ -32,7 +27,6 @@ function pointFromExpandPayload(data) {
   return null;
 }
 
-<<<<<<< HEAD
 function pointFromCoordinatesApiPayload(data) {
   if (!data || typeof data !== "object") return null;
   const lat = Number(data.latitude ?? data.lat);
@@ -153,8 +147,6 @@ async function expandViaCoordinatesApi(raw) {
   return { point: null, error: lastError || null };
 }
 
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 async function expandViaLocalApi(raw) {
   const cleaned = sanitizeMapsPaste(raw);
   if (!cleaned) return null;
@@ -164,10 +156,6 @@ async function expandViaLocalApi(raw) {
   );
 
   for (const candidate of candidates) {
-<<<<<<< HEAD
-=======
-    // POST أولاً — أكثر ثباتاً مع النصوص الطويلة / العربية
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
     try {
       const res = await fetch("/api/admin/maps/expand", {
         method: "POST",
@@ -277,7 +265,6 @@ async function expandViaUnshorten(url) {
 }
 
 /**
-<<<<<<< HEAD
  * يفك لينك خرائط ويعيد { point, error }.
  */
 export async function expandShortMapsLinkDetailed(raw) {
@@ -326,27 +313,4 @@ export async function getCoordinatesFromLink(raw) {
 export async function expandShortMapsLink(raw) {
   const { point } = await expandShortMapsLinkDetailed(raw);
   return point;
-=======
- * يفك لينك maps.app.goo.gl / share.google ويعيد {lat,lng}.
- */
-export async function expandShortMapsLink(raw) {
-  const text = sanitizeMapsPaste(raw);
-  if (!text) return null;
-
-  const direct = parseCoordsFromMapsInput(text);
-  if (direct) return direct;
-
-  const local = await expandViaLocalApi(text);
-  if (local) return local;
-
-  const urlOnly = extractMapsUrlFromText(text);
-  if (urlOnly) {
-    const viaProxy = await expandViaProxyFetch(urlOnly);
-    if (viaProxy) return viaProxy;
-    const viaUnshorten = await expandViaUnshorten(urlOnly);
-    if (viaUnshorten) return viaUnshorten;
-  }
-
-  return null;
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 }

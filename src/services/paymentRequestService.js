@@ -11,10 +11,7 @@ import {
   PAYMENT_TRANSFER_LABELS,
   resolvePaymentDriver,
   resolvePaymentCreatedBy,
-<<<<<<< HEAD
   resolvePaymentCreatedById,
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   resolvePaymentApprovedBy,
   PaymentDetailLine,
 } from "../lib/paymentRequestDisplay.jsx";
@@ -45,7 +42,6 @@ export async function fetchPaymentRequests({ status } = {}) {
   return parseList(await res.json());
 }
 
-<<<<<<< HEAD
 /** GET /api/trip-payments — دفعات الرحلات المسجّلة */
 export async function fetchTripPayments(signal) {
   const res = await fetch(`${API_BASE}/trip-payments`, {
@@ -87,6 +83,14 @@ function flattenTripPaymentRecord(item) {
     bank_name: item.bank_name ?? driver.bank_name ?? trip.bank_name ?? "",
     from_account: item.from_account ?? trip.account_number ?? driver.iban ?? driver.bank_account_number ?? "",
     to_account: item.to_account ?? trip.recipient_account ?? "",
+    transfer_image:
+      item.transfer_image
+      ?? item.transfer_image_url
+      ?? item.refund_image
+      ?? item.proof_image
+      ?? item.image
+      ?? trip.transfer_image
+      ?? "",
     total_price: item.total_price ?? trip.total_price ?? "",
     our_commission: item.our_commission ?? trip.our_commission ?? "",
     from: pickNested(item.from, trip.from, trip.pickup_location, trip.from_city),
@@ -110,24 +114,22 @@ export async function fetchAccountsPaymentsList(lookups = null) {
     /* fallback */
   }
   return fetchApprovedPayments().catch(() => []);
-=======
-/** GET /api/trip/payment-requests?status=approved — الدفعات المعتمدة للحسابات */
-export async function fetchApprovedPayments() {
-  return fetchPaymentRequests({ status: "approved" });
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 }
 
 export function normalizeApprovedPayment(item, lookups = null) {
   const { driverId, driverName } = resolvePaymentDriver(item, lookups);
   const transferMethodKey = String(item.transfer_method ?? "").toLowerCase();
-  const transferImageRaw = item.transfer_image ?? item.transfer_image_url ?? "";
-<<<<<<< HEAD
+  const transferImageRaw =
+    item.transfer_image
+    ?? item.transfer_image_url
+    ?? item.refund_image
+    ?? item.proof_image
+    ?? item.image
+    ?? "";
   const createdById = resolvePaymentCreatedById(item);
   const tripFrom = String(item.from ?? item.trip?.from ?? item.trip?.pickup_location ?? "").trim();
   const tripTo = String(item.to ?? item.trip?.to ?? item.trip?.destination ?? "").trim();
   const tripStartDate = item.start_date ?? item.trip_date ?? item.date_from ?? item.trip?.start_date ?? item.trip?.trip_date ?? item.trip?.date_from ?? "";
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
   return {
     id: item.id,
@@ -158,13 +160,10 @@ export function normalizeApprovedPayment(item, lookups = null) {
     createdAt: item.created_at ?? "",
     approvedAt: item.approved_at ?? item.updated_at ?? "",
     createdByName: resolvePaymentCreatedBy(item, lookups) ?? "",
-<<<<<<< HEAD
     createdById: createdById || "",
     tripFrom,
     tripTo,
     tripStartDate,
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
     approvedByName: resolvePaymentApprovedBy(item) ?? "",
     driverPhone: (() => {
       const fromObj = item.driver?.phone ?? item.driver_phone ?? item.driverPhone ?? "";

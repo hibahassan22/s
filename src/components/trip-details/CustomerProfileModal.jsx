@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import AppModal from "../ui/AppModal";
 import { fetchCustomerDetails, formatGenderLabel } from "../../services/customerService.js";
 
@@ -18,6 +19,7 @@ function fmtDate(v) {
 }
 
 export default function CustomerProfileModal({ isOpen, onClose, customerId }) {
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [customer, setCustomer] = useState(null);
   const [error, setError] = useState(null);
@@ -99,13 +101,26 @@ export default function CustomerProfileModal({ isOpen, onClose, customerId }) {
               <p className="text-xs font-bold text-gray-700 mb-3">سجل الرحلات ({trips.length})</p>
               <div className="space-y-2 max-h-52 overflow-y-auto">
                 {trips.map((t, index) => (
-                  <div
-                    key={`${t.id}-${index}`}
-                    className="bg-gray-50 rounded-xl px-4 py-3 flex items-center justify-between gap-3 flex-wrap"
+                  <button
+                    key={`${t.tripId || t.id}-${index}`}
+                    type="button"
+                    onClick={() => {
+                      const id = t.tripId || String(t.id ?? "").replace(/^#/, "");
+                      if (!id) return;
+                      onClose();
+                      navigate(`/trips/${encodeURIComponent(id)}`);
+                    }}
+                    className="w-full bg-gray-50 rounded-xl px-4 py-3 flex items-center justify-between gap-3 flex-wrap hover:border-[#c9a84c] hover:bg-amber-50/50 border border-transparent transition-colors"
                   >
                     <div className="text-right min-w-0">
                       <p className="text-sm font-bold text-[#b88121]">{t.id}</p>
                       <p className="text-[11px] text-gray-400 mt-0.5">{fmtDate(t.date)}</p>
+                      <p className="text-[11px] text-gray-500 mt-1">
+                        سيلز: {t.salesName || "—"}
+                      </p>
+                      <p className="text-[11px] text-gray-500">
+                        الأكونت: {t.accountName || "—"}
+                      </p>
                     </div>
                     <div className="text-left text-xs text-gray-600 space-y-0.5 min-w-0 flex-1">
                       {(t.from !== "—" || t.to !== "—") && (
@@ -120,7 +135,7 @@ export default function CustomerProfileModal({ isOpen, onClose, customerId }) {
                         <p className="font-semibold text-gray-800">{Number(t.totalPrice).toLocaleString("ar-SA")} ر.س</p>
                       )}
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>

@@ -2,11 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useGlobalSearch } from "../hooks/useGlobalSearch";
 import { usePermissions } from "../hooks/usePermissions.js";
 import { PERMISSIONS } from "../lib/permissions.js";
-<<<<<<< HEAD
 import { fetchAllRefunds, resolveNextDriverWalletAfterRefund } from "../services/refundService";
-=======
-import { fetchAllRefunds } from "../services/refundService";
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 import {
   fetchPaymentRequests,
   approvePaymentRequest,
@@ -24,15 +20,11 @@ import { fetchAllDrivers } from "../services/driverSaleChatService.js";
 import { fetchBanks } from "../services/bankService.js";
 import { fetchPlatformAccounts } from "../services/platformAccountsService.js";
 import { normalizeMediaUrl } from "../lib/driverMedia.js";
-<<<<<<< HEAD
 import { formatAppDateTime } from "../lib/appDateTime.js";
 import RefundHandleModal from "./approvals/RefundHandleModal";
+import RejectNotesModal from "./approvals/RejectNotesModal";
 import { refundMethodLabel, isWalletRefundMethod } from "../lib/refundMethods.js";
 import { setDriverWalletBalance } from "../services/driverService.js";
-=======
-import RefundHandleModal from "./approvals/RefundHandleModal";
-import { refundMethodLabel } from "../lib/refundMethods.js";
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 import {
   getDriverBankingData,
   saveDriverBankingData,
@@ -186,15 +178,12 @@ function buildRefundProcessChanges(item) {
   if (ch.refund_amount != null && ch.refund_amount !== "") {
     rows.push({ label: "مبلغ الاسترداد", from: "—", to: `${fmtMoney(ch.refund_amount)} ر.س` });
   }
-<<<<<<< HEAD
   if (isWalletRefundMethod(ch.refund_method) || editChangeFlagOn(ch.refund_to_wallet)) {
     rows.push({ label: "يُرجع إلى", from: "—", to: "رصيد السائق" });
   }
   if (ch.wallet_balance != null && ch.wallet_balance !== "") {
     rows.push({ label: "رصيد السائق بعد الاسترداد", from: "—", to: `${fmtMoney(ch.wallet_balance)} ر.س` });
   }
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   if (ch.notes != null && String(ch.notes).trim() !== "") {
     rows.push({ label: "ملاحظات", from: "—", to: fmtVal(ch.notes) });
   }
@@ -210,15 +199,6 @@ const sortOptions = [
   { value: "oldest", label: "الأقدم" },
 ];
 
-<<<<<<< HEAD
-=======
-function parseApprovalSortAt(raw) {
-  if (raw == null || raw === "") return 0;
-  const d = new Date(String(raw).replace(" ", "T"));
-  return Number.isNaN(d.getTime()) ? 0 : d.getTime();
-}
-
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 const isPendingRequest = (req) => req.status === "معلق" || String(req.raw?.status ?? "").toLowerCase() === "pending";
 
 function parseOperationDays(raw) {
@@ -377,23 +357,7 @@ function normalizeRequest(item, lookups = null) {
     requestType === "driver_refund" || requestType === "driver_refund_request";
   const isRefundProcess = requestType === "refund" || isDriverBalanceRefundReq;
   const isDriverAssignment = requestType === "driver_assignment";
-<<<<<<< HEAD
   const { date, time, sortAt } = formatAppDateTime(created);
-=======
-  const sortAt = parseApprovalSortAt(created);
-
-  let date = "";
-  let time = "";
-  if (created) {
-    const d = new Date(String(created).replace(" ", "T"));
-    if (!Number.isNaN(d.getTime())) {
-      date = d.toLocaleDateString("ar-EG");
-      time = d.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
-    } else {
-      date = String(created);
-    }
-  }
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
   return {
     id: item.id,
@@ -435,23 +399,7 @@ function normalizeRefundStatus(raw) {
 function normalizeRefund(item, lookups = null) {
   const statusInfo = normalizeRefundStatus(item.status);
   const created = item.date ?? item.created_at ?? "";
-<<<<<<< HEAD
   const { date, time, sortAt } = formatAppDateTime(created);
-=======
-  const sortAt = parseApprovalSortAt(created);
-
-  let date = "";
-  let time = "";
-  if (created) {
-    const d = new Date(String(created).replace(" ", "T"));
-    if (!Number.isNaN(d.getTime())) {
-      date = d.toLocaleDateString("ar-EG");
-      time = d.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
-    } else {
-      date = String(created);
-    }
-  }
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
   return {
     id: item.id,
@@ -481,23 +429,7 @@ function normalizeRefund(item, lookups = null) {
 function normalizePaymentRequest(item, lookups = null) {
   const statusInfo = normalizeStatus(item.status);
   const created = item.created_at ?? "";
-<<<<<<< HEAD
   const { date, time, sortAt } = formatAppDateTime(created);
-=======
-  const sortAt = parseApprovalSortAt(created);
-
-  let date = "";
-  let time = "";
-  if (created) {
-    const d = new Date(String(created).replace(" ", "T"));
-    if (!Number.isNaN(d.getTime())) {
-      date = d.toLocaleDateString("ar-EG");
-      time = d.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
-    } else {
-      date = String(created);
-    }
-  }
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
   const senderName = item.sender_name ?? item.senderName ?? "";
   const rawDriver = item.driver_id ?? item.driver_name;
@@ -553,29 +485,10 @@ function normalizePaymentRequest(item, lookups = null) {
 function normalizePassengerRequest(item, lookups = null) {
   const statusInfo = normalizeStatus(item.status ?? item.request_status);
   const created = item.created_at ?? item.date ?? "";
-<<<<<<< HEAD
   const { date, time, sortAt } = formatAppDateTime(created);
   const actionRaw = String(item.request_type ?? item.action ?? item.type ?? item.operation ?? "add").toLowerCase();
   const isDelete = actionRaw.includes("delete") || actionRaw.includes("حذف") || actionRaw === "remove";
 
-=======
-  const sortAt = parseApprovalSortAt(created);
-  const actionRaw = String(item.request_type ?? item.action ?? item.type ?? item.operation ?? "add").toLowerCase();
-  const isDelete = actionRaw.includes("delete") || actionRaw.includes("حذف") || actionRaw === "remove";
-
-  let date = "";
-  let time = "";
-  if (created) {
-    const d = new Date(String(created).replace(" ", "T"));
-    if (!Number.isNaN(d.getTime())) {
-      date = d.toLocaleDateString("ar-EG");
-      time = d.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
-    } else {
-      date = String(created);
-    }
-  }
-
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   const operationDays = parseOperationDays(item.operation_days);
   const genderDisplay = formatApprovalChangeValue("gender", item.gender, lookups);
 
@@ -667,7 +580,6 @@ function applyWalletBalanceAfterAssignmentApprove(raw, driverId) {
   });
 }
 
-<<<<<<< HEAD
 /** بعد قبول استرداد بطريقة رصيد — إضافة المبلغ لمحفظة السائق */
 async function applyWalletCreditAfterRefundApprove(raw, driverId) {
   if (!driverId) return;
@@ -696,8 +608,6 @@ function editChangeFlagOn(value) {
   return Number.isFinite(n) && n !== 0;
 }
 
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 async function enrichBrokerWithdrawRequests(list) {
   const brokerIds = [
     ...new Set(
@@ -741,6 +651,7 @@ export default function ApprovalsPage() {
   const { searchQuery, setSearchQuery } = useGlobalSearch();
   const [actionLoading, setActionLoading] = useState(null);
   const [refundModal, setRefundModal] = useState(null);
+  const [rejectTarget, setRejectTarget] = useState(null);
 
   const fetchAll = useCallback(async () => {
     setLoading(true);
@@ -788,16 +699,6 @@ export default function ApprovalsPage() {
           banks: banksList,
           accounts: accountsList,
         }),
-        driverRecords: (() => {
-          const map = new Map();
-          for (const d of driversList ?? []) {
-            if (!d) continue;
-            for (const key of [d.id, d.user_id, d.firebase_uid, d.uid, d.driver_id]) {
-              if (key != null && key !== "") map.set(String(key), d);
-            }
-          }
-          return map;
-        })(),
       };
       const rawEditList = Array.isArray(editList) ? editList.map(unwrapChangesObject) : [];
       const enrichedEdits = rawEditList.length ? await enrichBrokerWithdrawRequests(rawEditList) : [];
@@ -850,18 +751,13 @@ export default function ApprovalsPage() {
     setActionLoading(id);
     try {
       const req = requests.find((r) => String(r.id) === String(id));
-<<<<<<< HEAD
       const raw = unwrapChangesObject(req?.raw ?? req);
-=======
-      const raw = req?.raw ?? req;
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
       const isDriverAssignment =
         String(raw?.request_type ?? "").toLowerCase() === "driver_assignment"
         || req?.type === "إسناد سائق";
       const isRefundEdit =
         String(raw?.request_type ?? "").toLowerCase() === "refund"
         || req?.type === "طلب استرداد";
-<<<<<<< HEAD
       const isTripRefundProcess = String(raw?.request_type ?? "").toLowerCase() === "refund";
       let driverId = resolveDriverIdFromEditRequest(raw);
       const tripId = req?.tripId ?? raw?.trip_id;
@@ -873,24 +769,16 @@ export default function ApprovalsPage() {
         || editChangeFlagOn(ch.refund_to_wallet)
       );
       if (!driverId && tripId && (!isRefundEdit || isWalletRefund)) {
-=======
-      let driverId = resolveDriverIdFromEditRequest(raw);
-      const tripId = req?.tripId ?? raw?.trip_id;
-      if (!driverId && tripId && !isRefundEdit) {
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
         driverId = await resolveDriverIdForTrip(tripId, raw);
       }
       if (isDriverAssignment && !driverId) {
         alert("لا يمكن الموافقة — معرّف السائق غير متوفر في طلب الإسناد");
         return;
       }
-<<<<<<< HEAD
       if (isWalletRefund && !driverId) {
         alert("لا يمكن الموافقة — معرّف السائق غير متوفر لإرجاع الرصيد");
         return;
       }
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
       await approveTripEditRequest(id, { driver_id: driverId, editRequestRow: raw });
       if (isDriverAssignment && tripId) {
         applyWalletBalanceAfterAssignmentApprove(raw, driverId);
@@ -898,7 +786,6 @@ export default function ApprovalsPage() {
           tripId,
           driverId,
         });
-<<<<<<< HEAD
       } else if (isWalletRefund) {
         try {
           await applyWalletCreditAfterRefundApprove(raw, driverId);
@@ -908,8 +795,6 @@ export default function ApprovalsPage() {
         window.dispatchEvent(
           new CustomEvent("trips-list-refresh", { detail: { afterAssign: true } }),
         );
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
       } else {
         window.dispatchEvent(
           new CustomEvent("trips-list-refresh", { detail: { afterAssign: true } }),
@@ -926,10 +811,16 @@ export default function ApprovalsPage() {
     }
   };
 
-  const handleReject = async (id) => {
+  const handleReject = async (id, notes) => {
+    const note = String(notes ?? "").trim();
+    if (!note) {
+      alert("اكتبي نوتس سبب الرفض");
+      return;
+    }
     setActionLoading(id);
     try {
-      await rejectTripEditRequest(id);
+      await rejectTripEditRequest(id, { notes: note });
+      setRejectTarget(null);
       setRequests((prev) => prev.filter((r) => String(r.id) !== String(id)));
       window.dispatchEvent(new CustomEvent("trips-list-refresh"));
       fetchAll();
@@ -1159,7 +1050,7 @@ export default function ApprovalsPage() {
           <div className="grid grid-cols-2 gap-3 pt-1">
             <button
               disabled={actionLoading === req.id}
-              onClick={() => handleReject(req.id)}
+              onClick={() => setRejectTarget(req)}
               className="flex items-center justify-center gap-2 bg-red-500 hover:bg-red-600 text-white text-sm font-medium py-2.5 rounded-xl transition-colors disabled:opacity-50"
             >
               {actionLoading === req.id ? "جارٍ الرفض..." : "رفض الطلب"}
@@ -1235,21 +1126,11 @@ export default function ApprovalsPage() {
             <PaymentDetailLine label="ملاحظات" value={req.notes} />
           ) : null}
           {req.transferImage ? (
-            <div className="pt-3 mt-2 border-t border-gray-200 text-right">
-              <p className="text-sm text-gray-500 mb-2">صورة إثبات التحويل :</p>
-              <a
-                href={req.transferImage}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-block"
-              >
-                <img
-                  src={req.transferImage}
-                  alt="إثبات التحويل"
-                  className="max-h-36 rounded-lg border border-gray-200 object-contain bg-white"
-                />
-              </a>
-            </div>
+            <PaymentDetailLine
+              label="صورة إثبات التحويل"
+              value={req.transferImage}
+              isImage
+            />
           ) : null}
         </div>
 
@@ -1530,6 +1411,12 @@ export default function ApprovalsPage() {
         onClose={() => setRefundModal(null)}
         refund={refundModal}
         onSuccess={fetchAll}
+      />
+      <RejectNotesModal
+        isOpen={!!rejectTarget}
+        onClose={() => !actionLoading && setRejectTarget(null)}
+        submitting={actionLoading != null && rejectTarget && String(actionLoading) === String(rejectTarget.id)}
+        onConfirm={(notes) => handleReject(rejectTarget.id, notes)}
       />
     </div>
   );

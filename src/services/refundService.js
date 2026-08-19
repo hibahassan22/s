@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 import { normalizeRefundMethodApi, refundMethodLabel, isWalletRefundMethod } from "../lib/refundMethods.js";
 import { getCurrentSale, getIdToken } from "./authService.js";
 import { trackedFetch } from "../lib/trackedApi.js";
@@ -12,11 +11,6 @@ import { fetchTripRecordSilent, pickDriverIdFromTrip, resolveTripSalesNames } fr
 import { normalizeMediaUrl } from "../lib/driverMedia.js";
 import { fetchDriverById } from "../lib/driverStatuses.js";
 import { getDriverBankingData } from "../lib/driverBanking.js";
-=======
-import { normalizeRefundMethodApi } from "../lib/refundMethods.js";
-import { getCurrentSale, getIdToken } from "./authService.js";
-import { trackedFetch } from "../lib/trackedApi.js";
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
 const BASE = "/api";
 
@@ -59,7 +53,6 @@ function isPendingRefundStatus(raw) {
   );
 }
 
-<<<<<<< HEAD
 function parseTripEditRefundChanges(row) {
   let ch = row?.changes;
   if (typeof ch === "string") {
@@ -243,8 +236,6 @@ export async function fetchAccountsRefundsList(lookups = null, signal) {
     });
 }
 
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 function tripIdFromRefundRow(row) {
   if (!row || typeof row !== "object") return "";
   let ch = row.changes;
@@ -416,7 +407,6 @@ export function mapApprovedRefundDriverToDisplayRow(r) {
   };
 }
 
-<<<<<<< HEAD
 /** دمج all-refunds مع GET /trip-edit-requests/refund */
 export async function fetchMergedApprovedRefunds(signal, lookups = null) {
   try {
@@ -442,29 +432,6 @@ export async function fetchMergedApprovedRefunds(signal, lookups = null) {
 
     return Array.from(byKey.values());
   }
-=======
-/** دمج all-refunds مع GET /refund/drivers (المصدر المعتمد للسائق الآخر) */
-export async function fetchMergedApprovedRefunds(signal) {
-  const [tripRows, approvedDriverRows] = await Promise.all([
-    fetchAllRefunds().catch(() => []),
-    fetchApprovedRefundDriverRows(signal).catch(() => []),
-  ]);
-  const byKey = new Map();
-
-  for (const row of Array.isArray(tripRows) ? tripRows : []) {
-    const key = String(row.id ?? row.request_id ?? row.tripId ?? row.trip_id ?? "");
-    if (key) byKey.set(`trip:${key}`, row);
-  }
-
-  for (const r of approvedDriverRows ?? []) {
-    const display = mapApprovedRefundDriverToDisplayRow(r);
-    if (!display) continue;
-    const key = `drv:${display.request_id ?? display.id}`;
-    byKey.set(key, display);
-  }
-
-  return Array.from(byKey.values());
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 }
 
 /** GET /refund/drivers — استردادات معتمدة (رحلة أو رصيد سائق) */
@@ -496,7 +463,6 @@ export async function fetchApprovedRefundDrivers(signal) {
   }));
 }
 
-<<<<<<< HEAD
 /** الرصيد المتوقع بعد إضافة مبلغ الاسترداد لمحفظة السائق */
 export async function resolveNextDriverWalletAfterRefund(driverId, refundAmount) {
   const id = String(driverId ?? "").trim();
@@ -513,41 +479,29 @@ export async function resolveNextDriverWalletAfterRefund(driverId, refundAmount)
   return Number(current) + amount;
 }
 
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 /** POST /refund/process — إرسال معالجة استرداد الرحلة لمركز الموافقات */
 export async function processRefund({
   trip_id,
   tripId,
-<<<<<<< HEAD
   driver_id,
   driverId,
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   refund_method,
   refundMethod,
   refund_amount,
   refundAmount,
   notes,
-<<<<<<< HEAD
   wallet_balance,
   walletBalance,
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 }) {
   const tid = trip_id ?? tripId;
   const method = normalizeRefundMethodApi(refund_method ?? refundMethod);
   const amount = Number(refund_amount ?? refundAmount);
   const sales_id = getRefundActorId();
-<<<<<<< HEAD
   const did = driver_id ?? driverId;
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
   if (tid == null || tid === "") throw new Error("معرّف الرحلة مطلوب");
   if (!method) throw new Error("اختر طريقة الاسترداد");
   if (!Number.isFinite(amount) || amount <= 0) throw new Error("أدخل مبلغ الاسترداد");
-<<<<<<< HEAD
   if (isWalletRefundMethod(method) && (did == null || did === "")) {
     throw new Error("لا يوجد سائق لإرجاع المبلغ إلى رصيده");
   }
@@ -572,13 +526,10 @@ export async function processRefund({
     body.driver_balance = nextWallet;
     body.receiver_type = "wallet";
   }
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
   const res = await trackedFetch(`${BASE}/refund/process`, {
     method: "POST",
     headers: { Accept: "application/json", "Content-Type": "application/json" },
-<<<<<<< HEAD
     body: JSON.stringify(body),
   });
   let json = await res.json().catch(() => ({}));
@@ -603,17 +554,6 @@ export async function processRefund({
     }
     return json;
   }
-=======
-    body: JSON.stringify({
-      trip_id: Number(tid) || tid,
-      sales_id,
-      refund_method: method,
-      refund_amount: amount,
-      notes: String(notes ?? "").trim(),
-    }),
-  });
-  const json = await res.json().catch(() => ({}));
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   if (!res.ok) {
     const msg = json.message
       ?? (json.errors ? Object.values(json.errors).flat().join(" — ") : `HTTP ${res.status}`);

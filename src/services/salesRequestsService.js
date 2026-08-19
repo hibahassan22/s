@@ -2,6 +2,7 @@ import { getCurrentSale, getIdToken } from "./authService.js";
 import { trackedFetch } from "../lib/trackedApi.js";
 import { REQUEST_TYPE_LABELS } from "../lib/approvalChangeDisplay.js";
 import { refundMethodLabel } from "../lib/refundMethods.js";
+import { fetchTrackingActor } from "../lib/assignmentContext.js";
 
 const BASE = "/api";
 
@@ -101,16 +102,64 @@ function buildSummary(row, changes) {
 }
 
 export function canCancelSalesRequest(row) {
-  const s = String(row?.status ?? "").toLowerCase();
-  return s === "pending" || s === "معلق" || s === "بانتظار";
+  const s = String(row?.status ?? "pending").toLowerCase().trim();
+  if (!s) return true;
+  if (s === "approved" || s === "موافق") return false;
+  if (s === "rejected" || s === "مرفوض") return false;
+  if (s === "cancelled" || s === "canceled" || s === "ملغي" || s === "ملغى") return false;
+  return (
+    s === "pending"
+    || s === "معلق"
+    || s === "معلقة"
+    || s === "بانتظار"
+    || s === "waiting"
+    || s === "on_hold"
+  );
+}
+
+function extractRejectNotes(row, changes) {
+  const fromFields = [
+    row?.reject_notes,
+    row?.rejection_notes,
+    row?.rejection_note,
+    row?.rejected_notes,
+    row?.reject_reason,
+    row?.rejection_reason,
+    row?.admin_notes,
+    row?.refuse_notes,
+    changes?.reject_notes,
+    changes?.rejection_notes,
+    changes?.rejection_note,
+    changes?.reject_reason,
+    changes?.rejection_reason,
+  ];
+  for (const v of fromFields) {
+    const s = String(v ?? "").trim();
+    if (s) return s;
+  }
+  const status = String(row?.status ?? "").toLowerCase();
+  if (status === "rejected" || status === "مرفوض") {
+    return String(row?.notes ?? "").trim();
+  }
+  return "";
+}
+
+export function canResubmitSalesRequest(row) {
+  const s = String(row?.status ?? "").toLowerCase().trim();
+  return s === "rejected" || s === "مرفوض";
 }
 
 export function normalizeSalesRequest(row) {
   const changes = parseChanges(row?.changes);
+  const nested = parseChanges(changes?.changes);
+  const merged =
+    nested && Object.keys(nested).length
+      ? { ...changes, ...nested }
+      : changes;
   const status = statusInfo(row?.status);
   return {
     id: row.id,
-    tripId: row.trip_id ?? changes.trip_id ?? null,
+    tripId: row.trip_id ?? merged.trip_id ?? null,
     salesId: row.sales_id ?? "",
     requestType: row.request_type ?? "",
     requestTypeLabel: requestTypeLabel(row.request_type),
@@ -120,9 +169,11 @@ export function normalizeSalesRequest(row) {
     isPaid: Number(row.is_paid ?? 0) === 1,
     createdAt: row.created_at ?? "",
     updatedAt: row.updated_at ?? "",
-    summary: buildSummary(row, changes),
+    summary: buildSummary(row, merged),
     canCancel: canCancelSalesRequest(row),
-    changes,
+    canResubmit: canResubmitSalesRequest(row),
+    rejectNotes: extractRejectNotes(row, merged),
+    changes: merged,
     raw: row,
   };
 }
@@ -145,7 +196,7 @@ export async function fetchSalesRequests(salesId, signal) {
   return asList(json).map(normalizeSalesRequest);
 }
 
-/** PUT /api/trip-edit-requests/{id}/cancel */
+/** DELETE الطلب المعلق — يسحبه كأنه متبعتش أصلاً (مش طلب إلغاء جديد) */
 export async function cancelSalesRequest(requestId, { sales_id, salesId, note } = {}) {
   const id = requestId;
   const sid = String(sales_id ?? salesId ?? getLoggedInSalesId()).trim();
@@ -154,11 +205,80 @@ export async function cancelSalesRequest(requestId, { sales_id, salesId, note } 
   if (!sid) throw new Error("معرّف الموظف غير متوفر");
   if (!cancelNote) throw new Error("اكتب ملاحظة لإلغاء الطلب");
 
-  const res = await trackedFetch(`${BASE}/trip-edit-requests/${encodeURIComponent(id)}/cancel`, {
-    method: "PUT",
-    headers: await authHeaders(true),
-    body: JSON.stringify({ sales_id: sid, note: cancelNote }),
-  });
+  const enc = encodeURIComponent(id);
+  const payload = { sales_id: sid, sale_id: sid, note: cancelNote };
+  const attempts = [
+    {
+      url: `${BASE}/trip-edit-requests/${enc}`,
+      method: "DELETE",
+      json: true,
+      body: payload,
+    },
+    {
+      url: `${BASE}/sales/${encodeURIComponent(sid)}/requests/${enc}`,
+      method: "DELETE",
+      json: true,
+      body: payload,
+    },
+    {
+      url: `${BASE}/trip-edit-requests/${enc}?${new URLSearchParams({
+        sales_id: sid,
+        note: cancelNote,
+      })}`,
+      method: "DELETE",
+      json: false,
+      body: null,
+    },
+  ];
+
+  let lastMessage = "فشل سحب الطلب";
+  for (const attempt of attempts) {
+    const res = await fetch(attempt.url, {
+      method: attempt.method,
+      headers: await authHeaders(attempt.json),
+      body: attempt.body ? JSON.stringify(attempt.body) : undefined,
+    });
+    const json = await res.json().catch(() => ({}));
+    if (res.ok) return json;
+    lastMessage =
+      json?.message
+      ?? (json.errors ? Object.values(json.errors).flat().join(" — ") : `HTTP ${res.status}`);
+    if (res.status !== 404 && res.status !== 405) {
+      throw new Error(lastMessage);
+    }
+  }
+  throw new Error(lastMessage);
+}
+
+function sanitizeChangesPayload(changes) {
+  const out = { ...(changes && typeof changes === "object" ? changes : {}) };
+  delete out.changes;
+  return out;
+}
+
+/** POST /api/trip-edit-requests/{id}/edit-and-resubmit */
+export async function resubmitSalesRequest(requestId, changes = {}) {
+  const id = String(requestId ?? "").trim();
+  if (!id) throw new Error("معرّف الطلب غير متوفر");
+
+  const tracking = await fetchTrackingActor();
+  if (!tracking.sales_id) {
+    throw new Error("لا يمكن تحديد الموظف — سجّل الدخول مرة أخرى");
+  }
+
+  const next = sanitizeChangesPayload(changes);
+  next.sales_id = tracking.sales_id;
+  next.sale_id = tracking.sale_id;
+  if (tracking.account_id) next.account_id = tracking.account_id;
+
+  const res = await trackedFetch(
+    `${BASE}/trip-edit-requests/${encodeURIComponent(id)}/edit-and-resubmit`,
+    {
+      method: "POST",
+      headers: await authHeaders(true),
+      body: JSON.stringify({ changes: next }),
+    },
+  );
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
     const msg = json?.message

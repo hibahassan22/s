@@ -1,13 +1,8 @@
-<<<<<<< HEAD
 import { useState, useEffect, useCallback } from "react";
 import {
   fetchNationalities,
   NATIONALITIES_CHANGED_EVENT,
 } from "../services/nationalityService.js";
-=======
-import { useState, useEffect } from "react";
-import { fetchNationalities } from "../services/nationalityService.js";
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
 /**
  * يحمّل الجنسيات من إدارة النظام (id + name).
@@ -18,25 +13,14 @@ export function useNationalities(enabled = true) {
   const [loading, setLoading] = useState(Boolean(enabled));
   const [error, setError] = useState("");
 
-<<<<<<< HEAD
   const load = useCallback((signal) => {
-=======
-  useEffect(() => {
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
     if (!enabled) {
       setLoading(false);
       return undefined;
     }
-<<<<<<< HEAD
     setLoading(true);
     setError("");
     return fetchNationalities(signal)
-=======
-    const ctrl = new AbortController();
-    setLoading(true);
-    setError("");
-    fetchNationalities(ctrl.signal)
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
       .then((list) => setItems(Array.isArray(list) ? list : []))
       .catch((err) => {
         if (err?.name === "AbortError") return;
@@ -44,7 +28,6 @@ export function useNationalities(enabled = true) {
         setError(err?.message || "فشل تحميل الجنسيات");
       })
       .finally(() => {
-<<<<<<< HEAD
         if (!signal?.aborted) setLoading(false);
       });
   }, [enabled]);
@@ -73,12 +56,6 @@ export function useNationalities(enabled = true) {
       window.removeEventListener(NATIONALITIES_CHANGED_EVENT, onChanged);
     };
   }, [enabled, load]);
-=======
-        if (!ctrl.signal.aborted) setLoading(false);
-      });
-    return () => ctrl.abort();
-  }, [enabled]);
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
   const names = items.map((n) => n.name).filter(Boolean);
 

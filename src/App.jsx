@@ -38,10 +38,7 @@ const ReviewsPage = lazy(() => import("./components/ReviewsPage"));
 const ConversationsPage = lazy(() => import("./components/ConversationsPage"));
 const NotFoundPage = lazy(() => import("./components/NotFoundPage"));
 const ChangelogPage = lazy(() => import("./components/ChangelogPage"));
-<<<<<<< HEAD
 const MyRequestsPage = lazy(() => import("./components/MyRequestsPage"));
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
 function PageFallback() {
   return (
@@ -112,10 +109,7 @@ export default function App() {
         <Route path="/conversations" element={<AdminPage><ConversationsPage /></AdminPage>} />
         <Route path="/activity" element={<AdminPage><ActivityLogPage /></AdminPage>} />
         <Route path="/approvals" element={<AdminPage><ApprovalsPage /></AdminPage>} />
-<<<<<<< HEAD
         <Route path="/my-requests" element={<AdminPage><MyRequestsPage /></AdminPage>} />
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
         <Route path="/authorizations" element={<AdminPage><AuthorizationsPage /></AdminPage>} />
         <Route path="/permissions" element={<AdminPage><PermissionsPage /></AdminPage>} />
         <Route path="/system" element={<AdminPage><SystemManagementPage /></AdminPage>} />

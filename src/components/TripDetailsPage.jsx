@@ -37,6 +37,11 @@ import {
   fetchCustomersList,
   findCustomerIdByPassenger,
 } from "../services/customerService.js";
+import {
+  fetchSalesRequests,
+  getLoggedInSalesId,
+} from "../services/salesRequestsService.js";
+import ResubmitRequestModal from "./requests/ResubmitRequestModal.jsx";
 import { usePermissions } from "../hooks/usePermissions.js";
 import { PERMISSIONS } from "../lib/permissions.js";
 import { API_PERM } from "../lib/apiPermissionIds.js";
@@ -123,6 +128,7 @@ function extractPaymentImage(payment) {
   const raw =
     payment.transfer_image ??
     payment.transfer_image_url ??
+    payment.refund_image ??
     payment.image ??
     payment.proof_image ??
     payment.receipt_image;
@@ -409,6 +415,8 @@ export default function TripDetailsPage() {
   const [localPayments, setLocalPayments] = useState(() => loadTripPayments(tripId));
   const [pendingRefund, setPendingRefund] = useState(null);
   const [pendingRefundLoading, setPendingRefundLoading] = useState(false);
+  const [rejectedRequests, setRejectedRequests] = useState([]);
+  const [resubmitTarget, setResubmitTarget] = useState(null);
 
   useEffect(() => {
     setLocalPayments(loadTripPayments(tripId));
@@ -458,6 +466,26 @@ export default function TripDetailsPage() {
 
   useEffect(() => { fetchTrip(); }, [tripId, fetchTrip]);
   useEffect(() => { refreshPendingRefund(); }, [tripId, refreshPendingRefund]);
+
+  const refreshRejectedRequests = useCallback(async () => {
+    if (!tripId) {
+      setRejectedRequests([]);
+      return;
+    }
+    try {
+      const sid = getLoggedInSalesId();
+      const list = await fetchSalesRequests(sid);
+      setRejectedRequests(
+        list.filter(
+          (r) => r.canResubmit && String(r.tripId ?? "") === String(tripId),
+        ),
+      );
+    } catch {
+      setRejectedRequests([]);
+    }
+  }, [tripId]);
+
+  useEffect(() => { refreshRejectedRequests(); }, [refreshRejectedRequests]);
 
   const applyTripUpdate = useCallback((updated) => {
     const next = normalizeWithoutDriverTrip(normalizeTrip(updated?.trip ?? updated));
@@ -624,9 +652,24 @@ export default function TripDetailsPage() {
                     طلب استرداد معلّق
                   </span>
                 )}
+                {rejectedRequests.length > 0 && (
+                  <span className="border border-red-300 text-red-700 bg-red-50 text-[11px] px-3.5 py-1.5 rounded-lg font-semibold">
+                    طلب مرفوض — يمكن التعديل
+                  </span>
+                )}
               </div>
             </div>
             <div className="flex gap-2 shrink-0">
+              {rejectedRequests.map((req) => (
+                <button
+                  key={req.id}
+                  type="button"
+                  onClick={() => setResubmitTarget(req)}
+                  className="inline-flex items-center gap-1.5 bg-[#c9a84c] text-white text-xs font-bold px-4 py-2 rounded-xl hover:bg-[#b8973d] transition-colors"
+                >
+                  <Pencil className="w-3.5 h-3.5" /> تعديل الطلب #{req.id}
+                </button>
+              ))}
               {canChangeStatus && (
               <button type="button" onClick={() => setShowStatus(true)}
                 className="inline-flex items-center gap-1.5 bg-white border border-gray-200 text-gray-600 text-xs font-semibold px-4 py-2 rounded-xl hover:bg-gray-50 transition-colors">
@@ -969,6 +1012,15 @@ export default function TripDetailsPage() {
           const updated = result?.trip ?? result;
           if (updated) applyTripUpdate(updated);
           else fetchTrip({ silent: true });
+        }}
+      />
+      <ResubmitRequestModal
+        target={resubmitTarget}
+        onClose={() => setResubmitTarget(null)}
+        onSuccess={() => {
+          setResubmitTarget(null);
+          refreshRejectedRequests();
+          fetchTrip({ silent: true });
         }}
       />
 

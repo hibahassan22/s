@@ -18,11 +18,8 @@ import {
   reorderNationalities,
 } from "../services/nationalityService.js";
 import { trackedFetch } from "../lib/trackedApi.js";
-<<<<<<< HEAD
 import { fetchRegions } from "../services/regionService.js";
 import CityRegionsModal from "./system/CityRegionsModal.jsx";
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
 const BASE = "https://drivo1.elmoroj.com/api";
 
@@ -203,7 +200,6 @@ function bankToForm(item) {
   return bankFormFromItem(item);
 }
 
-<<<<<<< HEAD
 // ======= Shared regions (أحياء) button =======
 function RegionsBtn({ onClick, count }) {
   return (
@@ -224,8 +220,6 @@ function RegionsBtn({ onClick, count }) {
   );
 }
 
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 // ======= Shared delete button =======
 function DeleteBtn({ onClick }) {
   return (
@@ -925,7 +919,6 @@ function TargetsTab() {
 
 // ======= Tab: المدن =======
 function CitiesTab() {
-<<<<<<< HEAD
   const { can, canId } = usePermissions();
   const canAdd = canId(API_PERM.ADD_CITY) || can(PERMISSIONS.CITY_ADD);
   const canEdit = canId(API_PERM.EDIT_CITY) || can(PERMISSIONS.CITY_EDIT);
@@ -936,12 +929,6 @@ function CitiesTab() {
     || canAdd
     || canEdit
     || canDelete;
-=======
-  const { canId } = usePermissions();
-  const canAdd = canId(API_PERM.ADD_CITY);
-  const canEdit = canId(API_PERM.EDIT_CITY);
-  const canDelete = canId(API_PERM.REMOVE_CITY);
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -950,11 +937,8 @@ function CitiesTab() {
   const [editingCity, setEditingCity] = useState(null);
   const [editCityName, setEditCityName] = useState("");
   const [deletingCity, setDeletingCity] = useState(null);
-<<<<<<< HEAD
   const [regionsCity, setRegionsCity] = useState(null);
   const [regionCounts, setRegionCounts] = useState({});
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   const [actionLoading, setActionLoading] = useState(false);
 
   const fetchCities = useCallback(async () => {
@@ -978,7 +962,6 @@ function CitiesTab() {
     }
   }, []);
 
-<<<<<<< HEAD
   const refreshRegionCounts = useCallback(async () => {
     if (!canViewRegions) return;
     try {
@@ -995,20 +978,15 @@ function CitiesTab() {
     }
   }, [canViewRegions]);
 
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   useEffect(() => {
     fetchCities();
   }, [fetchCities]);
 
-<<<<<<< HEAD
   useEffect(() => {
     if (!canViewRegions || loading) return;
     refreshRegionCounts();
   }, [canViewRegions, loading, items.length, refreshRegionCounts]);
 
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   const handleAdd = async () => {
     if (!newCity.trim()) return;
     setActionLoading(true);
@@ -1124,7 +1102,6 @@ function CitiesTab() {
         </div>
       ) : (
         <div className="space-y-2">
-<<<<<<< HEAD
           {items.map((city) => {
             const regionCount = regionCounts[String(city.id)] ?? 0;
             const openRegions = () => {
@@ -1169,17 +1146,6 @@ function CitiesTab() {
               </div>
             );
           })}
-=======
-          {items.map((city) => (
-            <div key={city.id} className="flex items-center justify-between bg-[#faf7f0] border border-gray-100 rounded-xl px-4 py-3">
-              <span className="text-sm text-gray-700 font-medium">{city.name}</span>
-              <div className="flex items-center gap-2">
-                {canDelete && <DeleteBtn onClick={() => setDeletingCity(city)} />}
-                {canEdit && <EditBtn onClick={() => handleEditClick(city)} />}
-              </div>
-            </div>
-          ))}
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
         </div>
       )}
 
@@ -1279,7 +1245,6 @@ function CitiesTab() {
           </div>
         </Modal>
       )}
-<<<<<<< HEAD
 
       {regionsCity && (
         <CityRegionsModal
@@ -1293,8 +1258,6 @@ function CitiesTab() {
           canDelete={canDelete}
         />
       )}
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
     </div>
   );
 }

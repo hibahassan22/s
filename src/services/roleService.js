@@ -1,10 +1,7 @@
 import { getIdToken } from "./authService.js";
 import { fetchRolePermissionLinks, syncRolePermissions } from "./permissionService.js";
 import { trackedFetch } from "../lib/trackedApi.js";
-<<<<<<< HEAD
 import { isSupportRole } from "../lib/roleUtils.js";
-=======
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
 const API_BASE = "/api";
 
@@ -167,15 +164,9 @@ export function canUseTripOverviewApis(role) {
   );
 }
 
-<<<<<<< HEAD
 /** دخول من /api/sales/login بدون اختيار أكونت (أدمن، مدير خدمة العملاء، موظف خدمة عملاء) */
 export function shouldLoginWithoutAccountId(role) {
   return isAdminRole(role) || isCustomerServiceManagerRole(role) || isSupportRole(role);
-=======
-/** دخول من /api/sales/login بدون اختيار أكونت (مثل الأدمن) */
-export function shouldLoginWithoutAccountId(role) {
-  return isAdminRole(role) || isCustomerServiceManagerRole(role);
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 }
 
 let currentRoleCache = null;

@@ -5,11 +5,7 @@ import { fetchCustomersList, genderToApi } from "../../services/customerService.
 import { requestAddPassenger } from "../../services/tripService.js";
 import { formatApiTime, mapOperationDays } from "../../lib/tripFormUtils.js";
 import { useToast } from "../../lib/toast";
-<<<<<<< HEAD
 import NationalitySelect from "../ui/NationalitySelect.jsx";
-=======
-import { useNationalities } from "../../hooks/useNationalities.js";
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
 
 const DAY_OPTIONS = [
   { id: "sat", label: "السبت" },
@@ -23,10 +19,6 @@ const DAY_OPTIONS = [
 
 export default function TripPassengerModal({ isOpen, onClose, tripId, defaultDays = [], onSuccess }) {
   const toast = useToast();
-<<<<<<< HEAD
-=======
-  const { names: nationalityOptions, loading: nationalitiesLoading } = useNationalities(isOpen);
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
   const [customers, setCustomers] = useState([]);
   const [loadingCustomers, setLoadingCustomers] = useState(false);
   const [customersError, setCustomersError] = useState(null);
@@ -174,7 +166,6 @@ export default function TripPassengerModal({ isOpen, onClose, tripId, defaultDay
               <input value={fullName} onChange={(e) => setFullName(e.target.value)} className={modalInputClass} disabled={submitting} />
             </ModalField>
             <ModalField label="الجنسية">
-<<<<<<< HEAD
               <NationalitySelect
                 value={nationality}
                 onChange={setNationality}
@@ -182,24 +173,6 @@ export default function TripPassengerModal({ isOpen, onClose, tripId, defaultDay
                 enabled={isOpen}
                 inputClassName={`${modalInputClass} appearance-none`}
               />
-=======
-              <select
-                value={nationality}
-                onChange={(e) => setNationality(e.target.value)}
-                className={`${modalInputClass} appearance-none`}
-                disabled={submitting || nationalitiesLoading}
-              >
-                <option value="" disabled hidden>
-                  {nationalitiesLoading ? "جاري تحميل الجنسيات..." : "اختر الجنسية"}
-                </option>
-                {nationality && !nationalityOptions.includes(nationality) && (
-                  <option value={nationality}>{nationality}</option>
-                )}
-                {nationalityOptions.map((n) => (
-                  <option key={n} value={n}>{n}</option>
-                ))}
-              </select>
->>>>>>> ceb1b566419a941bca854e0fa5ce420ddf0901a1
             </ModalField>
           </div>
 
